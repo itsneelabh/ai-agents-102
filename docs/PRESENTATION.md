@@ -7,7 +7,7 @@ This guide covers the recommended public walkthrough. It uses the deterministic 
 From the repository root:
 
 ```bash
-python3 scripts/demo.py doctor
+python3 scripts/demo.py check
 python3 scripts/demo.py up
 python3 scripts/demo.py smoke-test
 ```
@@ -114,7 +114,7 @@ The timeline teaches logical orchestration. Jaeger proves the process and networ
 
 ## 5. Optional Ollama Repeat
 
-Only use this section when `python3 scripts/demo.py doctor` reports that Ollama and `gemma4:12b` are ready.
+Only use this section when `python3 scripts/demo.py check` reports that Ollama and `gemma4:12b` are ready.
 
 Repeat one scenario with **Ollama** selected. Show that the provider response now contains the native local-model tool proposal while validation, dispatch, observation, and telemetry remain harness responsibilities.
 

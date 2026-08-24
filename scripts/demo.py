@@ -115,7 +115,7 @@ def find_runtime() -> tuple[str | None, str]:
     return None, "no supported runtime executable found"
 
 
-def doctor() -> bool:
+def check_prerequisites() -> bool:
     print("Local demo prerequisite check\n")
     ok = True
 
@@ -174,7 +174,7 @@ def doctor() -> bool:
             print("PASS  localhost ports 8080, 8081, 8082, and 16686 are available")
 
     if not ok:
-        print("\nInstall or start the missing prerequisites, then run doctor again.")
+        print("\nInstall or start the missing prerequisites, then run the check again.")
     else:
         print("\nRequired prerequisites are ready. This script did not install anything.")
     return ok
@@ -224,7 +224,7 @@ def print_urls() -> None:
 
 
 def up() -> None:
-    if not doctor():
+    if not check_prerequisites():
         raise DemoError("prerequisite check failed")
     runtime, _ = find_runtime()
     if runtime is None:
@@ -466,7 +466,7 @@ def parser() -> argparse.ArgumentParser:
         description="Check prerequisites and manage the repository's disposable local demo cluster."
     )
     commands = root.add_subparsers(dest="command", required=True)
-    commands.add_parser("doctor", help="check host prerequisites without changing anything")
+    commands.add_parser("check", help="check host prerequisites without changing anything")
     commands.add_parser("up", help="create or update the local demo cluster")
     commands.add_parser("status", help="show demo workloads and URLs")
     commands.add_parser("smoke-test", help="run both deterministic browser scenarios")
@@ -480,8 +480,8 @@ def parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
     try:
-        if args.command == "doctor":
-            return 0 if doctor() else 1
+        if args.command == "check":
+            return 0 if check_prerequisites() else 1
         if args.command == "up":
             up()
         elif args.command == "status":

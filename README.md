@@ -30,12 +30,12 @@ The default localhost path does not require ingress-nginx, Prometheus, Loki, or 
 Run all commands from the repository root:
 
 ```bash
-python3 scripts/demo.py doctor
+python3 scripts/demo.py check
 python3 scripts/demo.py up
 python3 scripts/demo.py smoke-test
 ```
 
-`doctor` is read-only. It reports missing or unavailable prerequisites and exits without installing anything.
+`check` is read-only. It reports missing or unavailable prerequisites and exits without installing anything.
 
 `up` creates or updates the `mcp-demo` kind cluster, builds the application image, deploys the checked-in resources, waits for readiness, and prints the local URLs:
 
@@ -54,7 +54,7 @@ To use the real local model, start Ollama and make `gemma4:12b` available before
 
 ```bash
 ollama pull gemma4:12b
-python3 scripts/demo.py doctor
+python3 scripts/demo.py check
 ```
 
 The Pods use `http://host.docker.internal:11434`. This is tested with Docker Desktop and OrbStack on macOS. Other container-runtime and host-network combinations may require adapting `OLLAMA_BASE_URL`; deterministic mode is unaffected.
@@ -63,7 +63,7 @@ The Pods use `http://host.docker.internal:11434`. This is tested with Docker Des
 
 ```bash
 # Read-only prerequisite report
-python3 scripts/demo.py doctor
+python3 scripts/demo.py check
 
 # Create or update the disposable cluster and applications
 python3 scripts/demo.py up
@@ -90,7 +90,7 @@ Override the cluster name or runtime explicitly when needed:
 
 ```bash
 DEMO_CLUSTER_NAME=my-agent-demo python3 scripts/demo.py up
-DEMO_CONTAINER_RUNTIME=podman python3 scripts/demo.py doctor
+DEMO_CONTAINER_RUNTIME=podman python3 scripts/demo.py check
 ```
 
 ## What the Demonstrations Show
