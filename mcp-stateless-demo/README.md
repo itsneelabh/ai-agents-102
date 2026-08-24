@@ -18,8 +18,9 @@ All three applications export OpenTelemetry to the configured Collector. Jaeger 
 
 ## Start Here
 
-- Create a clean cluster, build, deploy, and troubleshoot: [docs/RUNBOOK.md](docs/RUNBOOK.md)
+- For the repository's default no-ingress setup, run `python3 scripts/demo.py up` from the repository root.
+- Create an isolated ingress-based cluster, build, deploy, and troubleshoot: [docs/RUNBOOK.md](docs/RUNBOOK.md)
 - Presenter walkthrough: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md)
-- Live UI after deployment: `http://mcp-scale.localtest.me`
+- Default live UI: `http://mcp-scale.localtest.me:8080`
 
 The modern path uses the final MCP `2026-07-28` protocol and stable Python SDK `2.0.0`, both released July 28, 2026. Dependency versions remain exactly pinned so the captured wire behavior is reproducible.

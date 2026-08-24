@@ -26,16 +26,47 @@ from typing import Any, Sequence
 ROOT = Path(__file__).resolve().parents[1]
 CLUSTER_NAME = os.environ.get("DEMO_CLUSTER_NAME", "mcp-demo")
 CONTEXT = f"kind-{CLUSTER_NAME}"
-IMAGE = os.environ.get("DEMO_IMAGE", "tool-calling-demo:local")
 LOCAL_KUSTOMIZATION = ROOT / "k8s" / "local"
+STATELESS_ROOT = ROOT / "mcp-stateless-demo"
 MANAGED_ANNOTATION = "tool-calling-demo.local/managed-by"
 MANAGED_VALUE = "scripts-demo-py"
+IMAGE_BUILDS = (
+    (
+        "tool-calling-demo:local",
+        ROOT / "Dockerfile",
+        ROOT,
+    ),
+    (
+        "mcp-legacy-server:local",
+        STATELESS_ROOT / "server-v1" / "Dockerfile",
+        STATELESS_ROOT,
+    ),
+    (
+        "mcp-stateless-server:local",
+        STATELESS_ROOT / "server-v2" / "Dockerfile",
+        STATELESS_ROOT,
+    ),
+    (
+        "mcp-protocol-agent:local",
+        STATELESS_ROOT / "agent-v2" / "Dockerfile",
+        STATELESS_ROOT,
+    ),
+)
 URLS = {
-    "Tool Calling Basics": "http://127.0.0.1:8080",
-    "MCP Operations": "http://127.0.0.1:8081",
-    "MCP server": "http://127.0.0.1:8082/mcp",
-    "Jaeger": "http://127.0.0.1:16686",
+    "MCP Protocol Evolution": "http://mcp-scale.localtest.me:8080",
+    "Tool Calling Basics": "http://tool-calling.localtest.me:8081",
+    "MCP Operations": "http://mcp-ops.localtest.me:8082",
+    "Jaeger": "http://jaeger.localtest.me:16686",
 }
+APPLICATION_DEPLOYMENTS = (
+    ("agent-demo", "shipping-api"),
+    ("agent-demo", "tool-calling-agent"),
+    ("agent-demo", "ops-mcp-server"),
+    ("agent-demo", "mcp-ops-agent"),
+    ("mcp-stateless-demo", "ops-mcp-legacy"),
+    ("mcp-stateless-demo", "ops-mcp-stateless"),
+    ("mcp-stateless-demo", "mcp-protocol-agent"),
+)
 
 
 class DemoError(RuntimeError):
@@ -71,7 +102,7 @@ def run(
     return completed
 
 
-def probe(command: Sequence[str]) -> tuple[bool, str]:
+def probe(command: Sequence[str], *, timeout: float = 15) -> tuple[bool, str]:
     try:
         completed = subprocess.run(
             [str(part) for part in command],
@@ -79,7 +110,7 @@ def probe(command: Sequence[str]) -> tuple[bool, str]:
             text=True,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
-            timeout=15,
+            timeout=timeout,
             check=False,
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
@@ -183,7 +214,7 @@ def check_prerequisites() -> bool:
 def cluster_exists() -> bool:
     if shutil.which("kind") is None:
         return False
-    passed, output = probe(["kind", "get", "clusters"])
+    passed, output = probe(["kind", "get", "clusters"], timeout=30)
     return passed and CLUSTER_NAME in {line.strip() for line in output.splitlines()}
 
 
@@ -204,12 +235,9 @@ def cluster_is_managed() -> bool:
 
 
 def port_available(port: int) -> bool:
-    try:
-        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
-            listener.bind(("127.0.0.1", port))
-    except OSError:
-        return False
-    return True
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as client:
+        client.settimeout(0.5)
+        return client.connect_ex(("127.0.0.1", port)) != 0
 
 
 def require_cluster() -> None:
@@ -223,6 +251,63 @@ def print_urls() -> None:
         print(f"  {label:<21} {url}")
 
 
+def build_images(runtime: str) -> None:
+    for image, dockerfile, context in IMAGE_BUILDS:
+        run([runtime, "build", "-f", str(dockerfile), "-t", image, str(context)])
+
+
+def load_images() -> None:
+    for image, _, _ in IMAGE_BUILDS:
+        run(["kind", "load", "docker-image", image, "--name", CLUSTER_NAME])
+
+
+def migrate_previous_local_services() -> None:
+    previous_default, _ = probe(
+        [
+            "kubectl",
+            "--context",
+            CONTEXT,
+            "get",
+            "service",
+            "tool-calling-agent",
+            "-n",
+            "agent-demo",
+            "-o",
+            "jsonpath={.spec.ports[0].nodePort}",
+        ]
+    )
+    protocol_ui, _ = probe(
+        [
+            "kubectl",
+            "--context",
+            CONTEXT,
+            "get",
+            "service",
+            "mcp-protocol-agent",
+            "-n",
+            "mcp-stateless-demo",
+        ]
+    )
+    if not previous_default or protocol_ui:
+        return
+    print("\nMigrating the managed cluster to the protocol evolution default UI.")
+    run(
+        [
+            "kubectl",
+            "--context",
+            CONTEXT,
+            "delete",
+            "service",
+            "tool-calling-agent",
+            "mcp-ops-agent",
+            "ops-mcp-server",
+            "-n",
+            "agent-demo",
+            "--ignore-not-found",
+        ]
+    )
+
+
 def up() -> None:
     if not check_prerequisites():
         raise DemoError("prerequisite check failed")
@@ -230,7 +315,8 @@ def up() -> None:
     if runtime is None:
         raise DemoError("no reachable container runtime")
 
-    if cluster_exists():
+    reusing_cluster = cluster_exists()
+    if reusing_cluster:
         if not cluster_is_managed():
             raise DemoError(
                 f"kind cluster {CLUSTER_NAME!r} already exists but was not created by this helper; "
@@ -262,9 +348,27 @@ def up() -> None:
             ]
         )
 
-    run([runtime, "build", "-t", IMAGE, "."])
-    run(["kind", "load", "docker-image", IMAGE, "--name", CLUSTER_NAME])
+    if reusing_cluster:
+        migrate_previous_local_services()
+    build_images(runtime)
+    load_images()
     run(["kubectl", "--context", CONTEXT, "apply", "-k", str(LOCAL_KUSTOMIZATION)])
+
+    if reusing_cluster:
+        print("\nRestarting application workloads to use the rebuilt local image.")
+        for namespace, deployment in APPLICATION_DEPLOYMENTS:
+            run(
+                [
+                    "kubectl",
+                    "--context",
+                    CONTEXT,
+                    "rollout",
+                    "restart",
+                    f"deployment/{deployment}",
+                    "-n",
+                    namespace,
+                ]
+            )
 
     rollouts = (
         ("travel-demo", "jaeger"),
@@ -273,6 +377,9 @@ def up() -> None:
         ("agent-demo", "tool-calling-agent"),
         ("agent-demo", "ops-mcp-server"),
         ("agent-demo", "mcp-ops-agent"),
+        ("mcp-stateless-demo", "ops-mcp-legacy"),
+        ("mcp-stateless-demo", "ops-mcp-stateless"),
+        ("mcp-stateless-demo", "mcp-protocol-agent"),
     )
     for namespace, deployment in rollouts:
         run(
@@ -294,7 +401,7 @@ def up() -> None:
 
 def status() -> None:
     require_cluster()
-    for namespace in ("agent-demo", "travel-demo"):
+    for namespace in ("mcp-stateless-demo", "agent-demo", "travel-demo"):
         run(
             [
                 "kubectl",
@@ -344,10 +451,13 @@ def wait_for_json(url: str, *, timeout: float = 180) -> dict[str, Any]:
     raise DemoError(f"timed out waiting for {url}: {last_error}")
 
 
-def run_mock(base_url: str, question: str) -> dict[str, Any]:
+def run_mock(base_url: str, question: str, *, protocol: str | None = None) -> dict[str, Any]:
+    payload: dict[str, Any] = {"question": question, "mode": "mock"}
+    if protocol is not None:
+        payload["protocol"] = protocol
     created = request_json(
         f"{base_url}/api/runs",
-        payload={"question": question, "mode": "mock"},
+        payload=payload,
         timeout=15,
     )
     run_id = created.get("run_id")
@@ -381,30 +491,37 @@ def wait_for_trace(trace_id: str, *, timeout: float = 60) -> None:
 def smoke_test() -> None:
     require_cluster()
     checks = {
-        "Tool Calling Basics": "http://127.0.0.1:8080/health/ready",
-        "MCP Operations": "http://127.0.0.1:8081/health/ready",
+        "MCP Protocol Evolution": "http://127.0.0.1:8080/health/ready",
+        "Tool Calling Basics": "http://127.0.0.1:8081/health/ready",
+        "MCP Operations": "http://127.0.0.1:8082/health/ready",
         "Jaeger": "http://127.0.0.1:16686/api/services",
     }
     for label, url in checks.items():
         wait_for_json(url)
         print(f"PASS  {label} endpoint")
 
-    basics = run_mock("http://127.0.0.1:8080", "Can we ship demo-laptop-13 to Austin, TX?")
-    if basics.get("tool_calls") != 2:
-        raise DemoError(f"Tool Calling Basics used {basics.get('tool_calls')} tools; expected 2")
-    print(f"PASS  Tool Calling Basics mock run ({basics['trace_id']})")
-
-    operations = run_mock(
-        "http://127.0.0.1:8081",
-        "Inspect the agent-demo namespace. List its workloads and summarize Pod health and restarts.",
+    question = (
+        "Inspect the namespace and verify the stateless MCP server deployment specifically. "
+        "Check Pod health and restarts only for the ops-mcp-stateless application; "
+        "ignore the legacy server and agent."
     )
-    if int(operations.get("tool_calls") or 0) < 1:
-        raise DemoError("MCP Operations completed without invoking a discovered tool")
-    print(f"PASS  MCP Operations mock run ({operations['trace_id']})")
+    records = []
+    for protocol, version in (("legacy", "2025-11-25"), ("stateless", "2026-07-28")):
+        record = run_mock("http://127.0.0.1:8080", question, protocol=protocol)
+        if record.get("tool_calls") != 2:
+            raise DemoError(
+                f"{protocol} walkthrough used {record.get('tool_calls')} tools; expected 2"
+            )
+        if record.get("negotiated_version") != version:
+            raise DemoError(
+                f"{protocol} walkthrough negotiated {record.get('negotiated_version')}; expected {version}"
+            )
+        records.append(record)
+        print(f"PASS  {protocol} protocol walkthrough ({record['trace_id']})")
 
-    for record in (basics, operations):
+    for record in records:
         wait_for_trace(str(record["trace_id"]))
-    print("PASS  both distributed traces reached Jaeger")
+    print("PASS  both protocol traces reached Jaeger")
     print("\nThe deterministic presentation path is ready.")
 
 
@@ -442,8 +559,8 @@ def verify(full: bool) -> None:
         runtime, detail = find_runtime()
         if runtime is None:
             raise DemoError(f"full verification requires a reachable container runtime: {detail}")
-        run([runtime, "build", "-t", IMAGE, "."])
-        print("PASS  application image builds successfully")
+        build_images(runtime)
+        print("PASS  all application images build successfully")
 
     print("\nLocal verification passed.")
 
@@ -469,9 +586,9 @@ def parser() -> argparse.ArgumentParser:
     commands.add_parser("check", help="check host prerequisites without changing anything")
     commands.add_parser("up", help="create or update the local demo cluster")
     commands.add_parser("status", help="show demo workloads and URLs")
-    commands.add_parser("smoke-test", help="run both deterministic browser scenarios")
+    commands.add_parser("smoke-test", help="run both deterministic MCP protocol paths")
     verification = commands.add_parser("verify", help="run repository checks locally")
-    verification.add_argument("--full", action="store_true", help="also build the application image")
+    verification.add_argument("--full", action="store_true", help="also build all application images")
     removal = commands.add_parser("down", help=f"delete only the disposable {CLUSTER_NAME!r} kind cluster")
     removal.add_argument("--force", action="store_true", help="allow deletion when the helper marker is absent")
     return root

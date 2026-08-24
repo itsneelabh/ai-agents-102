@@ -1,6 +1,6 @@
 # Presentation Guide
 
-This guide covers the recommended public walkthrough. It uses the deterministic modes first so the presentation does not depend on model latency or output variability.
+This is the recommended public walkthrough for the MCP Protocol Evolution Lab. Use deterministic Walkthrough mode first so the session does not depend on model latency or output variability.
 
 ## Before the Session
 
@@ -14,139 +14,141 @@ python3 scripts/demo.py smoke-test
 
 Keep these tabs open:
 
-1. Tool Calling Basics: <http://127.0.0.1:8080>
-2. MCP Operations: <http://127.0.0.1:8081>
-3. Jaeger: <http://127.0.0.1:16686>
+1. MCP Protocol Evolution: <http://mcp-scale.localtest.me:8080>
+2. Jaeger: <http://jaeger.localtest.me:16686>
+3. Optional Tool Calling Basics: <http://tool-calling.localtest.me:8081>
+4. Optional MCP Reuse: <http://mcp-ops.localtest.me:8082>
 
-Use deterministic mode for the guaranteed path. Treat Ollama as an optional repeat of the same architecture.
+Use the corresponding `127.0.0.1` address and port if `localtest.me` is filtered by the network.
 
 ## Suggested Agenda
 
 | Segment | Time | Question answered |
 |---|---:|---|
-| Frame the problem | 2 min | What does a model do when it “calls” a tool? |
-| Tool Calling Basics | 8 min | How does a harness turn a proposal into Python or REST execution? |
-| Kubernetes Operations MCP | 10 min | How does MCP move schemas and invocation ownership to a reusable server? |
-| Trace comparison | 3 min | How do we prove where execution occurred? |
-| Optional Ollama repeat | 3–5 min | Does the same harness work with a real local model? |
+| Why MCP? | 4 min | What integration problem does a shared capability protocol solve? |
+| Constant harness boundary | 3 min | What remains the model's job, and what remains the application's job? |
+| 2025 handshake path | 7 min | How do initialization and session ownership appear on the wire? |
+| 2026 stateless path | 8 min | What changes when each request is self-contained? |
+| Trace comparison | 3 min | How do we prove which server Pod executed each operation? |
+| Optional Ollama repeat | 3–5 min | Does a real local model use the same discovered contracts? |
 
-The Local Tool Anatomy and Stateless MCP labs are useful optional modules but are not required for the core presentation.
+## 1. Open With “Why MCP?”
 
-## 1. Frame the Boundary
-
-Start with this distinction:
-
-> The model proposes a tool name and JSON arguments. The application harness validates that proposal, chooses an executor, performs the work, stores the observation, and decides whether to call the model again.
-
-Do not describe the model as directly executing Python, opening HTTP connections, or accessing Kubernetes credentials.
-
-## 2. Tool Calling Basics
-
-Open <http://127.0.0.1:8080>, keep **Mock** selected, and run the default shipping question.
-
-Follow these events in order:
-
-1. `llm.request`: show the messages and two model-visible tool schemas.
-2. `llm.response`: show the structured `catalog_lookup` proposal.
-3. `tool.validated`: point out that schema validation belongs to the harness.
-4. `tool.execution.completed`: show the in-process catalog result.
-5. `react.observation`: show the result appended to message state.
-6. Repeat for `shipping_quote` and open the REST request/response events.
-7. Open the final answer, then follow its trace link into Jaeger.
-
-Key contrast:
+Open the default UI and select **Why MCP?** in the header. Use the architecture briefing to establish the progression:
 
 ```text
-catalog_lookup
-  -> same process
-  -> no server span
-
-shipping_quote
-  -> HTTP client span
-  -> separate shipping-api server span
+many custom host-to-tool adapters
+  -> shared MCP boundary
+  -> server-owned capability catalog
+  -> generic host discovery and invocation
 ```
 
-Close this segment with the integration cost: the harness owns each REST tool's schema, endpoint adapter, validation, and response mapping.
+Return to the lab UI after framing the problem.
 
-## 3. Kubernetes Operations MCP
+## 2. Establish the Harness Boundary
 
-Open <http://127.0.0.1:8081>, keep **Protocol walkthrough** selected, and run the default namespace inspection.
+Use this distinction throughout the presentation:
 
-Follow these events:
+> The model proposes a tool name and JSON arguments. The application harness validates that proposal, invokes the MCP client, stores the observation, and decides whether another model turn is required.
 
-1. `initialize`: the generic SDK client negotiates capabilities.
-2. `tools/list`: the server returns names, descriptions, and JSON Schemas.
-3. `registry.updated`: the harness stores the discovered definitions.
-4. `llm.request`: the same discovered schemas are sent to the model boundary.
-5. `tool.validated`: arguments are checked against the server-supplied schema.
-6. `tools/call`: the generic MCP client invokes the selected name and arguments.
-7. `observation.appended`: the structured content enters the next ReAct iteration.
-8. Open the run in Jaeger.
+MCP standardizes capability discovery and invocation. It does not replace the model, the ReAct loop, application policy, credentials, or backend execution.
 
-Suggested explanation:
+Point out that both protocol choices use the same question, harness, two discovered tools, Kubernetes API, model option, and telemetry backend. Only the MCP bootstrap, request context, and session/routing behavior change.
 
-> The harness still owns orchestration. MCP standardizes how it discovers and invokes capabilities, so the agent does not need a Kubernetes-specific schema or HTTP adapter for every operation.
+## 3. Run the 2025 Handshake Path
 
-The important trace chain is:
+Select **2025 Handshake** and **Walkthrough**, keep the default question, and choose **Run comparison path**.
+
+Open these timeline events in sequence:
+
+1. `initialize`: show the client and server implementation metadata.
+2. `mcp.initialize.response`: show the negotiated `2025-11-25` version and issued `Mcp-Session-Id`.
+3. `notifications/initialized`: show completion of the handshake.
+4. `tools/list`: show the server-owned tool names and JSON Schemas.
+5. `llm.request` and `llm.response`: distinguish proposal from execution.
+6. `tool.validated`: show harness validation against the discovered schema.
+7. `mcp.tools_call.request`: show the session ID sent back to the server.
+8. `observation.appended`: show the structured result entering model-visible state.
+
+Use **Serving Pods** to show that the session-bound flow uses the single legacy server Pod.
+
+## 4. Run the 2026 Stateless Path
+
+Select **2026 Stateless** and **Walkthrough**, then run the same question.
+
+Compare the corresponding events:
+
+1. `server/discover` replaces the initialize/initialized handshake.
+2. No event contains `Mcp-Session-Id`.
+3. Each request carries its protocol, method, client, capability, and trace context.
+4. `tools/list` returns the same two operations contracts.
+5. The same validation, ReAct observation, and stop decisions remain visible.
+6. **Serving Pods** can contain multiple names from the three-replica stateless Deployment.
+
+State the routing claim carefully:
+
+> The protocol no longer binds later requests to a session owner, so any compatible replica may handle them. Kubernetes does not guarantee that every request selects a different Pod.
+
+## 5. Compare the Traces
+
+Open each completed run in Jaeger using its direct link.
+
+The legacy trace should contain:
 
 ```text
-agent.run
-  -> mcp.discovery
-     -> initialize
-     -> tools/list
-  -> react.iteration
-     -> llm.reason
-     -> tool.dispatch
-        -> MCP tools/call
-           -> mcp.tool
-              -> Kubernetes API client span
+mcp-protocol-agent
+  -> ops-mcp-legacy
+     -> Kubernetes API
 ```
 
-## 4. Compare the Traces
+The stateless trace should contain:
 
-Use Jaeger to reinforce three points:
+```text
+mcp-protocol-agent
+  -> ops-mcp-stateless
+     -> Kubernetes API
+```
 
-- Internal function execution ends inside the agent service.
-- REST execution crosses into the shipping service.
-- MCP execution crosses into a generic MCP server, which then calls Kubernetes.
+Expand `agent.run`, `mcp.bootstrap`, `react.iteration`, `llm.reason`, `tool.dispatch`, the MCP client/server spans, and the Kubernetes client span. Use the Pod attributes to connect the UI timeline to concrete replicas.
 
-The timeline teaches logical orchestration. Jaeger proves the process and network boundaries using the same trace ID.
-
-## 5. Optional Ollama Repeat
+## 6. Optional Ollama Repeat
 
 Only use this section when `python3 scripts/demo.py check` reports that Ollama and `gemma4:12b` are ready.
 
-Repeat one scenario with **Ollama** selected. Show that the provider response now contains the native local-model tool proposal while validation, dispatch, observation, and telemetry remain harness responsibilities.
+Select **2026 Stateless + Ollama** and repeat the default question. Show that the model now supplies the native tool-call proposal while discovery, validation, dispatch, observation, sessionless requests, and telemetry remain unchanged.
 
-If Ollama is slow or unavailable, return to deterministic mode. This changes the tool-selection source, not the architecture being taught.
+If Ollama is slow or unavailable, return to Walkthrough mode. That changes only the source of the model decision.
 
-## Optional Modules
+## Supporting Demos
 
-### Local Tool Anatomy
+The default UI links to two supporting consoles:
 
-Use [the local walkthrough](../local-tools-demo/README.md) before the browser demos when the audience needs a code-first explanation of definitions, registry bindings, and executors.
+- **Tool Calling Basics** contrasts an in-process Python tool with a REST-backed tool.
+- **MCP Reuse** demonstrates canonical MCP discovery and invocation without the protocol-version comparison.
 
-### Stateless MCP Evolution
-
-Use [the isolated protocol lab](../mcp-stateless-demo/README.md) for an advanced session comparing the stateful `2025-11-25` lifecycle with the sessionless `2026-07-28` lifecycle and a three-replica Kubernetes deployment.
+They are useful for a longer workshop but are not required for the default protocol presentation.
 
 ## Recovery During a Presentation
 
-Check status without changing the cluster:
+Check status without modifying the cluster:
 
 ```bash
 python3 scripts/demo.py status
 ```
 
-Reapply and wait for the applications without recreating an existing cluster:
+Rebuild, reapply, restart local-image workloads, and wait for readiness:
 
 ```bash
 python3 scripts/demo.py up
 ```
 
-If the real model path fails, use deterministic mode. If Jaeger is temporarily unavailable, the browser timeline still demonstrates the complete logical flow.
+Run the guaranteed presentation path again:
 
-Detailed failure checks are in [Tool Calling runbook](KIND_JAEGER.md) and [MCP Operations runbook](MCP_OPS_RUNBOOK.md). Those documents retain the original ingress hostnames; substitute the localhost URLs from the root README when using the minimal setup.
+```bash
+python3 scripts/demo.py smoke-test
+```
+
+If Jaeger is temporarily unavailable, the browser timeline still contains the complete logical and wire sequence.
 
 ## Teardown
 
@@ -156,4 +158,4 @@ After the workshop:
 python3 scripts/demo.py down
 ```
 
-This deletes only the kind cluster named by `DEMO_CLUSTER_NAME`, which defaults to `mcp-demo`.
+This deletes only the helper-managed kind cluster named by `DEMO_CLUSTER_NAME`, which defaults to `mcp-demo`.

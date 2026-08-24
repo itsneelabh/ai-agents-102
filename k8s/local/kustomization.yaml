@@ -3,6 +3,7 @@ kind: Kustomization
 resources:
   - ../base
   - observability.yaml
+  - ../../mcp-stateless-demo/k8s
 configMapGenerator:
   - name: otel-collector-config
     namespace: agent-demo
@@ -54,10 +55,23 @@ patches:
         name: ops-mcp-server
         namespace: agent-demo
   - target:
+      group: networking.k8s.io
+      version: v1
+      kind: Ingress
+      name: mcp-protocol-demo
+      namespace: mcp-stateless-demo
+    patch: |-
+      $patch: delete
+      apiVersion: networking.k8s.io/v1
+      kind: Ingress
+      metadata:
+        name: mcp-protocol-demo
+        namespace: mcp-stateless-demo
+  - target:
       version: v1
       kind: Service
-      name: tool-calling-agent
-      namespace: agent-demo
+      name: mcp-protocol-agent
+      namespace: mcp-stateless-demo
     patch: |-
       - op: add
         path: /spec/type
@@ -68,7 +82,7 @@ patches:
   - target:
       version: v1
       kind: Service
-      name: mcp-ops-agent
+      name: tool-calling-agent
       namespace: agent-demo
     patch: |-
       - op: add
@@ -80,7 +94,7 @@ patches:
   - target:
       version: v1
       kind: Service
-      name: ops-mcp-server
+      name: mcp-ops-agent
       namespace: agent-demo
     patch: |-
       - op: add
@@ -97,7 +111,7 @@ patches:
     patch: |-
       - op: replace
         path: /data/JAEGER_UI_BASE_URL
-        value: http://127.0.0.1:16686
+        value: http://jaeger.localtest.me:16686
   - target:
       version: v1
       kind: ConfigMap
@@ -106,4 +120,13 @@ patches:
     patch: |-
       - op: replace
         path: /data/JAEGER_UI_BASE_URL
-        value: http://127.0.0.1:16686
+        value: http://jaeger.localtest.me:16686
+  - target:
+      version: v1
+      kind: ConfigMap
+      name: mcp-protocol-demo-config
+      namespace: mcp-stateless-demo
+    patch: |-
+      - op: replace
+        path: /data/JAEGER_UI_BASE_URL
+        value: http://jaeger.localtest.me:16686
