@@ -1,0 +1,43 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: mcp-protocol-demo
+  namespace: mcp-stateless-demo
+  labels:
+    app.kubernetes.io/part-of: mcp-stateless-protocol-demo
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "300"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "300"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: mcp-scale.localtest.me
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: mcp-protocol-agent
+                port:
+                  name: http
+    - host: mcp-legacy.localtest.me
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: ops-mcp-legacy
+                port:
+                  name: http
+    - host: mcp-stateless.localtest.me
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: ops-mcp-stateless
+                port:
+                  name: http

@@ -1,0 +1,43 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: tool-calling-demo
+  namespace: agent-demo
+  labels:
+    app.kubernetes.io/name: tool-calling-demo
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 1800
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: tool-calling-demo
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: tool-calling-demo
+          image: tool-calling-demo:local
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: tool-calling-demo-config
+          env:
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+          command:
+            - python
+            - -m
+            - tool_calling_demo
+            - run
+          args:
+            - --llm
+            - $(TOOL_DEMO_LLM_PROVIDER)
+            - --model
+            - $(OLLAMA_MODEL)
+            - --ollama-url
+            - $(OLLAMA_BASE_URL)
+            - --ollama-timeout
+            - $(OLLAMA_TIMEOUT_SECONDS)
+

@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools==83.0.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mcp-stateless-demo-legacy-server"
+version = "0.1.0"
+description = "Isolated MCP 2025 handshake comparison server"
+requires-python = ">=3.11"
+dependencies = [
+  "httpx==0.28.1",
+  "mcp==1.27.2",
+  "opentelemetry-exporter-otlp-proto-grpc==1.44.0",
+  "opentelemetry-sdk==1.44.0",
+  "pydantic==2.13.4",
+  "uvicorn==0.35.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]

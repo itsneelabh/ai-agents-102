@@ -1,0 +1,16 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - service-account.yaml
+  - role.yaml
+  - deployment.yaml
+  - service.yaml
+configMapGenerator:
+  - name: otel-collector-config
+    namespace: agent-demo
+    files:
+      - collector.yaml
+generatorOptions:
+  labels:
+    app.kubernetes.io/name: otel-collector
+    app.kubernetes.io/part-of: agent-tool-calling-demo

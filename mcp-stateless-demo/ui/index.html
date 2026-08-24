@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MCP Protocol Evolution Lab</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-block">
+      <div class="brand-mark" aria-hidden="true">MCP</div>
+      <div>
+        <h1>MCP Protocol Evolution Lab</h1>
+        <p>Handshake sessions versus sessionless requests in Kubernetes</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <nav class="demo-links" aria-label="Related demonstrations">
+        <a href="/static/mcp-problem.html">Why MCP?</a>
+        <a href="http://tool-calling.localtest.me">Tool Calling Basics</a>
+        <a href="http://mcp-ops.localtest.me">MCP Reuse</a>
+      </nav>
+      <div class="system-status" id="system-status" aria-label="System status">
+        <span data-service="legacy"><i class="status-dot"></i>2025 server</span>
+        <span data-service="stateless"><i class="status-dot"></i>2026 replicas</span>
+        <span data-service="collector"><i class="status-dot"></i>Collector</span>
+        <span data-service="jaeger"><i class="status-dot"></i>Jaeger</span>
+        <span data-service="ollama"><i class="status-dot"></i>Ollama</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <div class="release-notice">
+      <strong>Final protocol lab</strong>
+      <span>Final MCP <code>2026-07-28</code> with the stable official Python SDK <code>2.0.0</code>.</span>
+    </div>
+
+    <section class="control-band" aria-labelledby="run-heading">
+      <div class="control-heading">
+        <div>
+          <span class="eyebrow">Run control</span>
+          <h2 id="run-heading">Run one operations question over either protocol</h2>
+        </div>
+        <button id="run-button" type="submit" form="run-form">Run comparison path</button>
+      </div>
+
+      <div class="selectors">
+        <fieldset>
+          <legend>Protocol path</legend>
+          <div class="segmented protocol-control">
+            <input type="radio" name="protocol" id="protocol-legacy" value="legacy">
+            <label for="protocol-legacy"><strong>2025 Handshake</strong><span>stateful session</span></label>
+            <input type="radio" name="protocol" id="protocol-stateless" value="stateless" checked>
+            <label for="protocol-stateless"><strong>2026 Stateless</strong><span>self-contained requests</span></label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Model path</legend>
+          <div class="segmented mode-control">
+            <input type="radio" name="mode" id="mode-mock" value="mock" checked>
+            <label for="mode-mock"><strong>Walkthrough</strong><span>deterministic</span></label>
+            <input type="radio" name="mode" id="mode-ollama" value="ollama">
+            <label for="mode-ollama"><strong>Ollama</strong><span>gemma4:12b</span></label>
+          </div>
+        </fieldset>
+      </div>
+
+      <form id="run-form" class="query-answer-grid">
+        <div class="query-pane">
+          <label for="question">Operations question</label>
+          <textarea id="question" rows="4" maxlength="1200">Inspect the namespace and verify the stateless MCP server deployment specifically. Check Pod health and restarts only for the ops-mcp-stateless application; ignore the legacy server and agent.</textarea>
+        </div>
+        <div class="answer-pane" id="answer-view">
+          <span>Final answer</span>
+          <p id="answer">The answer will appear here beside the exact query.</p>
+        </div>
+      </form>
+    </section>
+
+    <section class="comparison-band" aria-labelledby="comparison-heading">
+      <div class="section-heading">
+        <div>
+          <span class="eyebrow">Wire contract</span>
+          <h2 id="comparison-heading">What changes, and what does not</h2>
+        </div>
+        <span class="selected-protocol" id="selected-protocol">Selected: 2026 Stateless</span>
+      </div>
+      <div class="comparison-table-wrap">
+        <table class="comparison-table">
+          <thead><tr><th>Concern</th><th data-column="legacy">2025 Handshake</th><th data-column="stateless">2026 Stateless</th></tr></thead>
+          <tbody>
+            <tr><th>Protocol</th><td data-column="legacy"><code>2025-11-25</code></td><td data-column="stateless"><code>2026-07-28</code></td></tr>
+            <tr><th>Bootstrap</th><td data-column="legacy"><code>initialize</code> + notification</td><td data-column="stateless"><code>server/discover</code></td></tr>
+            <tr><th>Session</th><td data-column="legacy"><code>Mcp-Session-Id</code> issued</td><td data-column="stateless">No protocol session ID</td></tr>
+            <tr><th>Request context</th><td data-column="legacy">Negotiated once</td><td data-column="stateless">Version, client, capabilities on every request</td></tr>
+            <tr><th>Replica routing</th><td data-column="legacy">Return to session owner</td><td data-column="stateless">Any compatible replica</td></tr>
+            <tr><th>Unchanged</th><td colspan="2">Same question, ReAct loop, discovered tools, Kubernetes API, result contract, Ollama model, and trace backend</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="protocol-flow" aria-label="Request flow diagram">
+        <div class="flow-node"><strong>Browser</strong><span>starts one run</span></div><i aria-hidden="true">&#8594;</i>
+        <div class="flow-node"><strong>Agent harness</strong><span>ReAct + SDK v2 client</span></div><i aria-hidden="true">&#8594;</i>
+        <div class="flow-node active-flow" id="flow-server"><strong>3 stateless Pods</strong><span>server/discover + tools/*</span></div><i aria-hidden="true">&#8594;</i>
+        <div class="flow-node"><strong>Kubernetes API</strong><span>read-only operations</span></div>
+        <div class="flow-observe"><strong>OTLP</strong><span>same trace to shared Jaeger</span></div>
+      </div>
+      <p class="flow-caption">The stateless walkthrough opens a fresh HTTP connection per MCP request so replica selection is visible. This is a presentation mechanism, not a protocol requirement or a load-balancing guarantee.</p>
+    </section>
+
+    <section class="run-strip" aria-labelledby="inspector-heading">
+      <div>
+        <span class="eyebrow">Live state</span>
+        <h2 id="inspector-heading">Run inspector</h2>
+      </div>
+      <dl class="run-facts">
+        <div><dt>Run ID</dt><dd id="fact-run">-</dd></div>
+        <div><dt>Trace ID</dt><dd id="fact-trace">-</dd></div>
+        <div><dt>Version</dt><dd id="fact-version">-</dd></div>
+        <div><dt>Session ID</dt><dd id="fact-session">-</dd></div>
+        <div><dt>Iteration</dt><dd id="fact-iteration">0</dd></div>
+        <div><dt>Tool calls</dt><dd id="fact-tools">0</dd></div>
+        <div><dt>Serving Pods</dt><dd id="fact-pods">-</dd></div>
+      </dl>
+      <a id="trace-link" class="trace-link disabled" href="#" target="_blank" rel="noreferrer">Open in Jaeger</a>
+    </section>
+
+    <section class="execution-grid">
+      <div class="timeline-panel" aria-labelledby="timeline-heading">
+        <div class="panel-heading">
+          <div>
+            <span class="eyebrow">Protocol + orchestration</span>
+            <h2 id="timeline-heading">Execution timeline</h2>
+          </div>
+          <div class="run-state" id="run-state" data-state="idle">Idle</div>
+        </div>
+        <nav class="phase-tabs" aria-label="Timeline phase filters">
+          <button class="phase-tab active" data-phase="all" type="button">All</button>
+          <button class="phase-tab" data-phase="connect" type="button">Bootstrap</button>
+          <button class="phase-tab" data-phase="discover" type="button">Discover</button>
+          <button class="phase-tab" data-phase="reason" type="button">Reason</button>
+          <button class="phase-tab" data-phase="act" type="button">Invoke</button>
+          <button class="phase-tab" data-phase="observe" type="button">Observe</button>
+          <button class="phase-tab" data-phase="decide" type="button">Decide</button>
+        </nav>
+        <div class="phase-legend" aria-label="Timeline dot color key">
+          <span class="legend-title">Dot color key</span>
+          <span data-phase="run"><i></i><strong>Run</strong></span>
+          <span data-phase="connect"><i></i><strong>Bootstrap</strong></span>
+          <span data-phase="discover"><i></i><strong>Discover</strong></span>
+          <span data-phase="reason"><i></i><strong>Reason</strong></span>
+          <span data-phase="act"><i></i><strong>Invoke</strong></span>
+          <span data-phase="observe"><i></i><strong>Observe</strong></span>
+          <span data-phase="decide"><i></i><strong>Decide</strong></span>
+        </div>
+        <div class="timeline" id="timeline" aria-live="polite">
+          <div class="empty-state"><strong>Awaiting run</strong><span>Each SDK request and ReAct step will appear here.</span></div>
+        </div>
+      </div>
+
+      <section class="payload-panel" aria-labelledby="payload-heading">
+        <div class="payload-heading">
+          <div>
+            <span class="eyebrow">Under the hood</span>
+            <h2 id="payload-heading">Selected event</h2>
+          </div>
+          <span id="payload-type">-</span>
+        </div>
+        <div class="payload-hint">Actual SDK wire headers and bodies are labeled <strong>captured</strong>. Secrets and authorization headers are excluded.</div>
+        <pre id="payload">{}</pre>
+      </section>
+    </section>
+
+    <section class="registry-band" aria-labelledby="registry-heading">
+      <div class="section-heading">
+        <div>
+          <span class="eyebrow">Runtime registry</span>
+          <h2 id="registry-heading">Tools supplied by the selected MCP server</h2>
+          <p id="registry-source">Waiting for discovery</p>
+        </div>
+        <button class="secondary-button" id="refresh-tools" type="button">Refresh tools/list</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Discovered tool</th><th>Owner</th><th>Input schema</th><th>Harness executor</th></tr></thead>
+          <tbody id="tool-registry"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools==83.0.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mcp-stateless-demo-server"
+version = "0.1.0"
+description = "Isolated final MCP 2026-07-28 stateless server"
+requires-python = ">=3.11"
+dependencies = [
+  "httpx==0.28.1",
+  "mcp==2.0.0",
+  "opentelemetry-exporter-otlp-proto-grpc==1.44.0",
+  "opentelemetry-sdk==1.44.0",
+  "pydantic==2.13.4",
+  "uvicorn==0.51.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]

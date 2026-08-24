@@ -1,0 +1,51 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ops-mcp-legacy
+  namespace: mcp-stateless-demo
+  labels:
+    app.kubernetes.io/part-of: mcp-stateless-protocol-demo
+automountServiceAccountToken: true
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ops-mcp-stateless
+  namespace: mcp-stateless-demo
+  labels:
+    app.kubernetes.io/part-of: mcp-stateless-protocol-demo
+automountServiceAccountToken: true
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: mcp-protocol-demo-readonly
+  namespace: mcp-stateless-demo
+  labels:
+    app.kubernetes.io/part-of: mcp-stateless-protocol-demo
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: mcp-protocol-demo-readonly
+  namespace: mcp-stateless-demo
+  labels:
+    app.kubernetes.io/part-of: mcp-stateless-protocol-demo
+subjects:
+  - kind: ServiceAccount
+    name: ops-mcp-legacy
+    namespace: mcp-stateless-demo
+  - kind: ServiceAccount
+    name: ops-mcp-stateless
+    namespace: mcp-stateless-demo
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: mcp-protocol-demo-readonly

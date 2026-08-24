@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tool-calling-demo-config
+  namespace: agent-demo
+data:
+  TOOL_DEMO_LLM_PROVIDER: "ollama"
+  OLLAMA_MODEL: "gemma4:12b"
+  OLLAMA_BASE_URL: "http://host.docker.internal:11434"
+  OLLAMA_TIMEOUT_SECONDS: "240"
+  TOOL_DEMO_TELEMETRY_OUT: "/tmp/tool-calling-demo/telemetry"
+  DEPLOYMENT_ENVIRONMENT: "kind"
+  OTEL_RESOURCE_ATTRIBUTES: "service.namespace=agent-demo,demo.name=agent-tool-calling"
+  # Change this to your collector or Jaeger OTLP HTTP endpoint.
+  # Examples:
+  #   http://otel-collector.observability.svc.cluster.local:4318
+  #   http://jaeger-collector.observability.svc.cluster.local:4318
+  OTEL_EXPORTER_OTLP_ENDPOINT: "http://jaeger.travel-demo.svc.cluster.local:4318"

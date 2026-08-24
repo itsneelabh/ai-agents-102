@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kubernetes Operations MCP Lab</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-block">
+      <div class="brand-mark" aria-hidden="true">MCP</div>
+      <div>
+        <h1>Kubernetes Operations MCP Lab</h1>
+        <p>Dynamic discovery, generic invocation, and a visible ReAct loop</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <a class="basics-link" href="http://tool-calling.localtest.me">Tool Calling Basics</a>
+      <div class="system-status" id="system-status" aria-label="System status">
+        <span class="status-item" data-service="agent"><i class="status-dot up"></i>Agent</span>
+        <span class="status-item" data-service="mcp"><i class="status-dot"></i>MCP server</span>
+        <span class="status-item" data-service="collector"><i class="status-dot"></i>Collector</span>
+        <span class="status-item" data-service="jaeger"><i class="status-dot"></i>Jaeger</span>
+        <span class="status-item" data-service="ollama"><i class="status-dot"></i>Ollama</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="control-band" aria-labelledby="run-heading">
+      <div class="section-heading">
+        <div>
+          <span class="eyebrow">Run control</span>
+          <h2 id="run-heading">Inspect the cluster through discovered MCP tools</h2>
+        </div>
+        <div class="mode-control" aria-label="Execution mode">
+          <input type="radio" name="mode" id="mode-mock" value="mock" checked>
+          <label for="mode-mock">Protocol walkthrough</label>
+          <input type="radio" name="mode" id="mode-ollama" value="ollama">
+          <label for="mode-ollama">Ollama</label>
+        </div>
+      </div>
+      <form id="run-form" class="run-form">
+        <label for="question">Operations question</label>
+        <div class="question-row">
+          <textarea id="question" rows="2" maxlength="1200">Inspect the agent-demo namespace. List its workloads and summarize Pod health and restarts.</textarea>
+          <button id="run-button" type="submit">Run inspection</button>
+        </div>
+      </form>
+      <div class="answer-view" id="answer-view" hidden>
+        <h3>Final answer</h3>
+        <p id="answer"></p>
+      </div>
+    </section>
+
+    <section class="execution-grid">
+      <aside class="inspector-panel" aria-labelledby="inspector-heading">
+        <div class="panel-heading">
+          <div>
+            <span class="eyebrow">Harness state</span>
+            <h2 id="inspector-heading">Run inspector</h2>
+          </div>
+        </div>
+        <dl class="run-facts">
+          <div><dt>Run ID</dt><dd id="fact-run">-</dd></div>
+          <div><dt>Trace ID</dt><dd id="fact-trace">-</dd></div>
+          <div><dt>Mode</dt><dd id="fact-mode">-</dd></div>
+          <div><dt>Iteration</dt><dd id="fact-iteration">0</dd></div>
+          <div><dt>MCP calls</dt><dd id="fact-tools">0</dd></div>
+          <div><dt>Current phase</dt><dd id="fact-phase">-</dd></div>
+        </dl>
+        <a id="trace-link" class="trace-link disabled" href="#" target="_blank" rel="noreferrer">Open trace in Jaeger</a>
+      </aside>
+
+      <div class="timeline-panel" aria-labelledby="timeline-heading">
+        <div class="panel-heading">
+          <div>
+            <span class="eyebrow">Protocol and orchestration</span>
+            <h2 id="timeline-heading">Execution timeline</h2>
+          </div>
+          <div class="run-state" id="run-state" data-state="idle">Idle</div>
+        </div>
+        <nav class="phase-tabs" aria-label="Timeline phase filters">
+          <button class="phase-tab active" data-phase="all" type="button">All</button>
+          <button class="phase-tab" data-phase="connect" type="button">Connect</button>
+          <button class="phase-tab" data-phase="discover" type="button">Discover</button>
+          <button class="phase-tab" data-phase="reason" type="button">Reason</button>
+          <button class="phase-tab" data-phase="act" type="button">Invoke</button>
+          <button class="phase-tab" data-phase="observe" type="button">Observe</button>
+          <button class="phase-tab" data-phase="decide" type="button">Decide</button>
+        </nav>
+        <div class="phase-legend" aria-label="Timeline dot color key">
+          <span class="legend-title">Dot color key</span>
+          <span class="legend-item" data-phase="run"><i class="legend-dot" aria-hidden="true"></i><strong>Run</strong><span>lifecycle</span></span>
+          <span class="legend-item" data-phase="connect"><i class="legend-dot" aria-hidden="true"></i><strong>Connect</strong><span>MCP session</span></span>
+          <span class="legend-item" data-phase="discover"><i class="legend-dot" aria-hidden="true"></i><strong>Discover</strong><span>tools/list</span></span>
+          <span class="legend-item" data-phase="reason"><i class="legend-dot" aria-hidden="true"></i><strong>Reason</strong><span>LLM + ReAct</span></span>
+          <span class="legend-item" data-phase="act"><i class="legend-dot" aria-hidden="true"></i><strong>Invoke</strong><span>tools/call</span></span>
+          <span class="legend-item" data-phase="observe"><i class="legend-dot" aria-hidden="true"></i><strong>Observe</strong><span>tool result</span></span>
+          <span class="legend-item" data-phase="decide"><i class="legend-dot" aria-hidden="true"></i><strong>Decide</strong><span>continue or answer</span></span>
+        </div>
+        <div class="timeline" id="timeline" aria-live="polite">
+          <div class="empty-state">
+            <strong>Awaiting run</strong>
+            <span>Discovery and execution events will appear here.</span>
+          </div>
+        </div>
+      </div>
+
+      <section class="payload-panel" aria-labelledby="payload-heading">
+        <div class="payload-heading">
+          <div>
+            <span class="eyebrow">Protocol payload</span>
+            <h2 id="payload-heading">Selected event</h2>
+          </div>
+          <span id="payload-type">-</span>
+        </div>
+        <pre id="payload">{}</pre>
+      </section>
+    </section>
+
+    <section class="registry-band" aria-labelledby="registry-heading">
+      <div class="section-heading compact">
+        <div>
+          <span class="eyebrow">Runtime registry</span>
+          <h2 id="registry-heading">Tools supplied by ops-mcp-server</h2>
+          <p class="section-note" id="registry-source">Waiting for discovery</p>
+        </div>
+        <button class="secondary-button" id="refresh-tools" type="button">Refresh discovery</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Discovered tool</th><th>Owner</th><th>Input schema</th><th>Agent executor</th></tr></thead>
+          <tbody id="tool-registry"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

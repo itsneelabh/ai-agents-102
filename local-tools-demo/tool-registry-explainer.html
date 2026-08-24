@@ -1,0 +1,2678 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How an Agent Harness Knows Its Tools</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #070a0d;
+      --header: #0b1014;
+      --surface: #10171d;
+      --surface-2: #172128;
+      --border: #35454f;
+      --text: #f5f8fa;
+      --muted: #adbbc3;
+      --cyan: #00eadb;
+      --yellow: #ffd400;
+      --green: #45f57e;
+      --blue: #4b8dff;
+      --magenta: #ff4fd8;
+      --orange: #ff7047;
+      --violet: #ad71ff;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      min-width: 320px;
+      min-height: 100%;
+      margin: 0;
+      background: var(--bg);
+    }
+    body {
+      overflow: hidden;
+      color: var(--text);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      letter-spacing: 0;
+    }
+    button, a { font: inherit; }
+    button:focus-visible, a:focus-visible {
+      outline: 2px solid var(--cyan);
+      outline-offset: 3px;
+    }
+    code, pre {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    h1, h2, p { margin: 0; }
+    h1 {
+      max-width: 820px;
+      font-size: 58px;
+      line-height: 1.04;
+      font-weight: 820;
+    }
+    h2 {
+      max-width: 1180px;
+      font-size: 39px;
+      line-height: 1.12;
+      font-weight: 810;
+    }
+    .accent { color: var(--cyan); }
+    .warning { color: var(--yellow); }
+    .success { color: var(--green); }
+
+    .deck-shell {
+      height: 100vh;
+      height: 100dvh;
+      display: grid;
+      grid-template-rows: 62px minmax(0, 1fr) 62px;
+      background: var(--bg);
+    }
+    .deck-header {
+      z-index: 20;
+      min-width: 0;
+      padding: 0 26px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      border-bottom: 1px solid var(--border);
+      background: var(--header);
+    }
+    .brand {
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      font-weight: 780;
+    }
+    .brand-mark {
+      width: 42px;
+      height: 34px;
+      display: grid;
+      place-items: center;
+      border: 1px solid #178f87;
+      border-radius: 4px;
+      background: #0b2d2a;
+      color: var(--cyan);
+      font-size: 10px;
+    }
+    .brand-name {
+      font-size: 15px;
+      white-space: nowrap;
+    }
+    .brand-topic {
+      overflow: hidden;
+      color: var(--muted);
+      font-size: 13px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .artifact-note {
+      flex: 0 0 auto;
+      color: var(--yellow);
+      font: 750 12px ui-monospace, SFMono-Regular, Menlo, monospace;
+      text-transform: uppercase;
+    }
+
+    .deck {
+      position: relative;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .page {
+      position: absolute;
+      inset: 0;
+      padding: 34px max(32px, calc((100vw - 1500px) / 2));
+      display: none;
+      overflow: auto;
+      background-color: var(--bg);
+    }
+    .page.active {
+      display: grid;
+      animation: enter 220ms ease-out;
+    }
+    .page:first-child.active { animation: none; }
+    @keyframes enter {
+      from { opacity: 0; transform: translateX(18px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .page.active { animation: none; }
+      .flow-line,
+      .pulse-ring,
+      .turntable { animation: none !important; }
+    }
+    .page-inner {
+      width: min(1436px, 100%);
+      min-height: 100%;
+      margin: 0 auto;
+      display: grid;
+      align-content: start;
+    }
+    .visual-page {
+      min-height: calc(100dvh - 192px);
+      display: grid;
+      align-content: center;
+      gap: 18px;
+    }
+    .page-heading {
+      position: relative;
+      z-index: 2;
+      transform: translateY(clamp(-26px, -25%, -18px));
+    }
+    .page-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      color: var(--cyan);
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: .015em;
+      text-transform: uppercase;
+    }
+    .page-label::before {
+      content: "";
+      width: 30px;
+      height: 3px;
+      background: var(--cyan);
+    }
+    .lead {
+      max-width: 1000px;
+      margin-top: 9px;
+      color: #ced8de;
+      font-size: 18px;
+      line-height: 1.45;
+    }
+
+    .visual-stage {
+      min-width: 0;
+      overflow: visible;
+    }
+    .viz-svg {
+      width: 100%;
+      height: auto;
+      max-height: 470px;
+      display: block;
+      overflow: visible;
+    }
+    .viz-svg text {
+      fill: var(--text);
+      font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+      letter-spacing: 0;
+    }
+    .viz-svg .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .viz-svg .muted { fill: var(--muted); }
+    .viz-svg .tiny { font-size: 13px; }
+    .viz-svg .small { font-size: 16px; }
+    .viz-svg .label { font-size: 19px; font-weight: 780; }
+    .viz-svg .big-label { font-size: 25px; font-weight: 820; }
+    .viz-svg .structural {
+      fill: none;
+      stroke: var(--border);
+      stroke-width: 2;
+      vector-effect: non-scaling-stroke;
+    }
+    .viz-svg .flow {
+      fill: none;
+      stroke: var(--cyan);
+      stroke-width: 4;
+      vector-effect: non-scaling-stroke;
+    }
+    .viz-svg .flow-yellow { stroke: var(--yellow); }
+    .viz-svg .flow-green { stroke: var(--green); }
+    .viz-svg .flow-magenta { stroke: var(--magenta); }
+    .viz-svg .flow-blue { stroke: var(--blue); }
+    .viz-svg .flow-orange { stroke: var(--orange); }
+    .viz-svg .flow-violet { stroke: var(--violet); }
+    .flow-line {
+      stroke-dasharray: 11 12;
+      animation: signal 1.1s linear infinite;
+    }
+    @keyframes signal {
+      to { stroke-dashoffset: -23; }
+    }
+    .pulse-ring {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: pulse 2.4s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: .45; transform: scale(.96); }
+      50% { opacity: 1; transform: scale(1.04); }
+    }
+    .turntable {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: rotate 28s linear infinite;
+    }
+    @keyframes rotate { to { transform: rotate(360deg); } }
+    .takeaway-line {
+      padding: 12px 16px;
+      border-left: 4px solid var(--yellow);
+      background: #211d05;
+      color: #fff0a8;
+      font-size: 16px;
+      font-weight: 680;
+      line-height: 1.4;
+    }
+
+    .hero .visual-page {
+      grid-template-columns: minmax(0, .86fr) minmax(560px, 1.14fr);
+      align-items: center;
+      gap: 18px;
+    }
+    .hero .lead {
+      max-width: 690px;
+      margin-top: 18px;
+      font-size: 20px;
+    }
+    .hero-kicker {
+      margin-top: 25px;
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      color: var(--yellow);
+      font: 750 14px ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .hero-kicker::before {
+      content: "";
+      width: 42px;
+      height: 2px;
+      background: var(--yellow);
+    }
+    .hero .viz-svg { max-height: 560px; }
+
+    .agent-recap-page .visual-page {
+      grid-template-columns: minmax(470px, .92fr) minmax(560px, 1.08fr);
+      align-items: center;
+      gap: 30px;
+    }
+    .agent-recap-page h1 {
+      max-width: 680px;
+      font-size: 48px;
+      line-height: 1.05;
+    }
+    .agent-recap-page .page-label::before { width: 42px; }
+    .agent-recap-page .lead {
+      max-width: 650px;
+      margin-top: 12px;
+      font-size: 17px;
+    }
+    .recap-facts {
+      max-width: 670px;
+      margin-top: 22px;
+      display: grid;
+      gap: 11px;
+    }
+    .recap-fact {
+      display: grid;
+      grid-template-columns: 38px minmax(0, 1fr);
+      gap: 12px;
+      padding-top: 10px;
+      border-top: 1px solid #26343c;
+    }
+    .recap-fact:first-child { border-top-color: #197f79; }
+    .recap-fact:nth-child(2) { border-top-color: #8a7215; }
+    .recap-fact:nth-child(3) { border-top-color: #7b285f; }
+    .recap-fact:nth-child(4) { border-top-color: #2f6d45; }
+    .recap-number {
+      color: var(--cyan);
+      font: 850 13px ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .recap-fact:nth-child(2) .recap-number { color: var(--yellow); }
+    .recap-fact:nth-child(3) .recap-number { color: var(--magenta); }
+    .recap-fact:nth-child(4) .recap-number { color: var(--green); }
+    .recap-fact strong {
+      display: block;
+      margin-bottom: 3px;
+      font-size: 15px;
+      line-height: 1.25;
+    }
+    .recap-fact p {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.4;
+    }
+    .agent-recap-page .viz-svg { max-height: 560px; }
+
+    .code-strip {
+      width: min(1120px, 100%);
+      margin: -2px auto 0;
+      padding: 12px 16px;
+      overflow-x: auto;
+      border-top: 1px solid #2d3b44;
+      border-bottom: 1px solid #2d3b44;
+      background: #0b1014;
+      color: #dbe6eb;
+      font-size: 13px;
+      line-height: 1.5;
+      white-space: pre;
+    }
+    .code-strip .cyan { color: var(--cyan); }
+    .code-strip .yellow { color: var(--yellow); }
+
+    .tool-lifecycle-page .visual-page {
+      gap: 12px;
+    }
+    .lifecycle-map {
+      min-width: 0;
+      overflow: visible;
+    }
+    .lifecycle-map-inner {
+      position: relative;
+      width: 100%;
+    }
+    .lifecycle-map-svg {
+      width: 100%;
+      height: auto;
+      max-height: none;
+      display: block;
+      overflow: visible;
+    }
+    .lifecycle-map-svg .phase-tag {
+      font-size: 14px;
+      font-weight: 800;
+    }
+    .lifecycle-map-svg .runtime-label {
+      font-size: 15px;
+      font-weight: 780;
+    }
+    .lifecycle-map-svg .runtime-detail {
+      font-size: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .runtime-journey-page .visual-page {
+      gap: 18px;
+    }
+    .runtime-journey-svg .runtime-label {
+      font-size: 17px;
+    }
+    .runtime-journey-svg .runtime-detail {
+      font-size: 13px;
+    }
+    .setup-hotspot,
+    .runtime-hotspot {
+      --hotspot-color: var(--cyan);
+      position: absolute;
+      z-index: 3;
+      aspect-ratio: 1;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      background: transparent;
+      cursor: pointer;
+      transform: translate(-50%, -50%);
+      transition: background 150ms ease, box-shadow 150ms ease;
+    }
+    .setup-hotspot {
+      width: 12.4%;
+    }
+    .runtime-hotspot {
+      width: 11.4%;
+    }
+    .setup-hotspot:hover,
+    .runtime-hotspot:hover {
+      background: color-mix(in srgb, var(--hotspot-color) 10%, transparent);
+      box-shadow: 0 0 0 5px color-mix(in srgb, var(--hotspot-color) 30%, transparent),
+                  0 0 32px color-mix(in srgb, var(--hotspot-color) 45%, transparent);
+    }
+    .setup-hotspot[data-setup-step="implementation"] {
+      --hotspot-color: var(--orange);
+      top: 47.6%;
+      left: 11.5%;
+    }
+    .setup-hotspot[data-setup-step="definition"] {
+      --hotspot-color: var(--blue);
+      top: 30.2%;
+      left: 34.1%;
+    }
+    .setup-hotspot[data-setup-step="binding"] {
+      --hotspot-color: var(--yellow);
+      top: 47.6%;
+      left: 56.7%;
+    }
+    .setup-hotspot[data-setup-step="registration"] {
+      --hotspot-color: var(--green);
+      top: 30.2%;
+      left: 79.4%;
+    }
+    .runtime-hotspot[data-runtime-step="discovery"] {
+      --hotspot-color: var(--cyan);
+      top: 53.8%;
+      left: 11.5%;
+    }
+    .runtime-hotspot[data-runtime-step="advertise"] {
+      --hotspot-color: var(--blue);
+      top: 25.6%;
+      left: 27%;
+    }
+    .runtime-hotspot[data-runtime-step="selection"] {
+      --hotspot-color: var(--magenta);
+      top: 53.8%;
+      left: 42.5%;
+    }
+    .runtime-hotspot[data-runtime-step="resolution"] {
+      --hotspot-color: var(--yellow);
+      top: 25.6%;
+      left: 57.9%;
+    }
+    .runtime-hotspot[data-runtime-step="execution"] {
+      --hotspot-color: var(--orange);
+      top: 53.8%;
+      left: 73.4%;
+    }
+    .runtime-hotspot[data-runtime-step="observation"] {
+      --hotspot-color: var(--green);
+      top: 25.6%;
+      left: 88.9%;
+    }
+    .code-dialog {
+      --lens-color: var(--orange);
+      width: min(1260px, calc(100vw - 32px));
+      height: min(774px, calc(100vh - 32px));
+      max-height: calc(100vh - 32px);
+      padding: 0;
+      border: 1px solid var(--border);
+      border-top: 4px solid var(--lens-color);
+      border-radius: 4px;
+      background: #0b1014;
+      color: var(--text);
+      box-shadow: 0 24px 80px rgba(0, 0, 0, .72);
+    }
+    .code-dialog[open] {
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+    }
+    .code-dialog::backdrop {
+      background: rgba(0, 0, 0, .78);
+      backdrop-filter: blur(3px);
+    }
+    .code-lens-header {
+      min-width: 0;
+      padding: 16px 18px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 16px;
+      border-bottom: 1px solid #26343c;
+    }
+    .code-lens-title {
+      min-width: 0;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: baseline;
+      gap: 12px;
+    }
+    .code-lens-title span {
+      color: var(--lens-color);
+      font: 800 12px ui-monospace, SFMono-Regular, Menlo, monospace;
+      text-transform: uppercase;
+    }
+    .code-lens-title strong {
+      overflow: hidden;
+      font-size: 20px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .code-lens-title code {
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .dialog-close {
+      width: 42px;
+      height: 38px;
+      display: grid;
+      place-items: center;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      font-size: 24px;
+      line-height: 1;
+    }
+    .dialog-close:hover {
+      border-color: var(--lens-color);
+      color: var(--lens-color);
+    }
+    .code-lens-body {
+      min-height: 0;
+      padding: 18px;
+      overflow: auto;
+    }
+    .code-example-grid {
+      min-height: 100%;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: stretch;
+      gap: 18px;
+    }
+    .code-example-grid.single-example {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .code-example-grid.binding-layout {
+      grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
+    }
+    .code-example-panel {
+      min-width: 0;
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+      border: 1px solid #2b3a43;
+      border-radius: 4px;
+      background: #080d10;
+      overflow: hidden;
+    }
+    .code-example-heading {
+      padding: 10px 14px;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 16px;
+      border-bottom: 1px solid #26343c;
+      background: #10171c;
+    }
+    .code-example-heading strong {
+      color: var(--lens-color);
+      font-size: 13px;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+    }
+    .code-example-heading code {
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .code-example-panel pre {
+      margin: 0;
+      padding: 18px;
+      overflow: visible;
+      background: #1e1e1e;
+      color: #d4d4d4;
+      font-family: Menlo, Monaco, Consolas, "Courier New", monospace;
+      font-size: 14px;
+      line-height: 1.48;
+      overflow-wrap: anywhere;
+      tab-size: 4;
+      white-space: pre-wrap;
+    }
+    .vscode-token.comment { color: #6a9955; }
+    .vscode-token.string { color: #ce9178; }
+    .vscode-token.keyword { color: #569cd6; }
+    .vscode-token.control { color: #c586c0; }
+    .vscode-token.function { color: #dcdcaa; }
+    .vscode-token.class-name { color: #4ec9b0; }
+    .vscode-token.variable { color: #9cdcfe; }
+    .vscode-token.constant { color: #4fc1ff; }
+    .vscode-token.number { color: #b5cea8; }
+    .vscode-token.operator { color: #d4d4d4; }
+    .binding-concept {
+      min-height: 0;
+      padding: 22px;
+      display: grid;
+      align-content: center;
+      gap: 22px;
+      overflow: auto;
+    }
+    .binding-concept-route {
+      min-width: 0;
+      display: grid;
+      gap: 9px;
+    }
+    .binding-concept-label {
+      color: var(--lens-color);
+      font: 850 12px ui-monospace, SFMono-Regular, Menlo, monospace;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+    }
+    .binding-concept-line {
+      min-width: 0;
+      display: flex;
+      align-items: stretch;
+      gap: 10px;
+    }
+    .binding-concept-node {
+      min-width: 0;
+      min-height: 108px;
+      padding: 14px 10px;
+      display: grid;
+      flex: 1 1 0;
+      align-content: center;
+      gap: 7px;
+      border: 1px solid #3a4a53;
+      border-radius: 5px;
+      background: #0d1418;
+      text-align: center;
+    }
+    .binding-concept-node.is-binding {
+      border: 2px solid var(--yellow);
+      background: color-mix(in srgb, var(--yellow) 14%, #0d1418);
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--yellow) 24%, transparent);
+    }
+    .binding-concept-node.is-registry {
+      border: 2px solid var(--cyan);
+      background: color-mix(in srgb, var(--cyan) 12%, #0d1418);
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cyan) 22%, transparent);
+    }
+    .binding-concept-node strong {
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.25;
+    }
+    .binding-concept-node.is-binding strong {
+      color: var(--yellow);
+    }
+    .binding-concept-node.is-registry strong {
+      color: var(--cyan);
+    }
+    .binding-concept-node span {
+      color: var(--muted);
+      font: 700 11px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+      overflow-wrap: anywhere;
+    }
+    .binding-concept-connector {
+      min-width: 52px;
+      display: grid;
+      flex: 0 0 52px;
+      place-content: center;
+      gap: 3px;
+      color: var(--lens-color);
+      text-align: center;
+    }
+    .binding-concept-connector small {
+      color: var(--muted);
+      font: 750 9px ui-monospace, SFMono-Regular, Menlo, monospace;
+      text-transform: uppercase;
+    }
+    .binding-concept-connector span {
+      font-size: 24px;
+      font-weight: 900;
+      line-height: 1;
+    }
+    .binding-concept-line.is-dense {
+      gap: 7px;
+    }
+    .binding-concept-line.is-dense .binding-concept-node {
+      padding-inline: 7px;
+    }
+    .binding-concept-line.is-dense .binding-concept-connector {
+      min-width: 40px;
+      flex-basis: 40px;
+    }
+    .binding-concept-takeaway {
+      margin: 0;
+      padding-top: 16px;
+      border-top: 1px solid #2a363d;
+      color: #c8d2d7;
+      font-size: 13px;
+      line-height: 1.5;
+      text-align: center;
+    }
+    .binding-concept-takeaway strong {
+      color: var(--yellow);
+    }
+    .code-lens-caption {
+      margin: 0;
+      padding: 14px 18px;
+      border-top: 1px solid #26343c;
+      color: #bdc9cf;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .source-links {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 9px;
+    }
+    .source-links a {
+      padding: 7px 9px;
+      border-bottom: 2px solid var(--border);
+      color: var(--cyan);
+      font: 700 12px ui-monospace, SFMono-Regular, Menlo, monospace;
+      text-decoration: none;
+    }
+    .source-links a:hover { border-bottom-color: var(--cyan); }
+
+    .final-statement {
+      width: min(1160px, 100%);
+      margin: 0 auto;
+      color: #e2fffc;
+      font-size: 20px;
+      font-weight: 720;
+      line-height: 1.42;
+      text-align: center;
+    }
+
+    .page-writeup {
+      padding: 30px 0 46px;
+      display: grid;
+      grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr);
+      gap: 52px;
+      border-top: 1px solid var(--border);
+    }
+    .writeup-copy,
+    .talk-track {
+      min-width: 0;
+    }
+    .writeup-label {
+      display: block;
+      margin-bottom: 9px;
+      color: var(--yellow);
+      font: 800 12px ui-monospace, SFMono-Regular, Menlo, monospace;
+      text-transform: uppercase;
+    }
+    .page-writeup h3 {
+      margin: 0 0 12px;
+      font-size: 25px;
+      line-height: 1.24;
+    }
+    .page-writeup p {
+      margin: 0;
+      color: #cbd6dc;
+      font-size: 16px;
+      line-height: 1.62;
+    }
+    .talk-track {
+      padding-left: 24px;
+      border-left: 3px solid var(--cyan);
+    }
+    .talk-track strong {
+      display: block;
+      margin-bottom: 10px;
+      color: var(--cyan);
+      font-size: 16px;
+    }
+    .talk-track ul {
+      margin: 0;
+      padding-left: 21px;
+      color: #cbd6dc;
+      font-size: 15px;
+      line-height: 1.55;
+    }
+    .talk-track li + li { margin-top: 8px; }
+    .talk-track li::marker { color: var(--cyan); }
+    .lifecycle-writeup {
+      row-gap: 34px;
+    }
+    .step-explanations {
+      grid-column: 1 / -1;
+      padding-top: 28px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 48px;
+      border-top: 1px solid var(--border);
+    }
+    .step-phase {
+      min-width: 0;
+    }
+    .step-phase > strong {
+      display: block;
+      margin-bottom: 14px;
+      color: var(--yellow);
+      font: 800 13px ui-monospace, SFMono-Regular, Menlo, monospace;
+      text-transform: uppercase;
+    }
+    .step-phase dl {
+      margin: 0;
+    }
+    .step-definition {
+      padding: 12px 0;
+      display: grid;
+      grid-template-columns: minmax(120px, .34fr) minmax(0, 1fr);
+      gap: 16px;
+      border-top: 1px solid #253139;
+    }
+    .step-definition:first-child {
+      padding-top: 0;
+      border-top: 0;
+    }
+    .step-definition dt {
+      color: var(--text);
+      font-size: 15px;
+      font-weight: 780;
+      line-height: 1.45;
+    }
+    .step-definition dd {
+      margin: 0;
+      color: #cbd6dc;
+      font-size: 14px;
+      line-height: 1.55;
+    }
+    .step-definition.bind-step dt {
+      color: var(--yellow);
+    }
+    .step-definition.discover-step dt {
+      color: var(--cyan);
+    }
+    .runtime-step-explanations {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 36px;
+    }
+    .two-audiences-page .page-writeup {
+      margin-top: clamp(72px, 9vh, 104px);
+    }
+    .request-catalog-page .visual-page {
+      gap: 14px;
+    }
+    .request-catalog-page .viz-svg {
+      max-height: 500px;
+    }
+    .implementation-patterns-page .page-inner {
+      display: block;
+    }
+    .implementation-patterns-page .visual-page {
+      min-height: 0;
+      padding: 32px 0 96px;
+      display: block;
+    }
+    .implementation-patterns-page .page-heading {
+      margin: 0 0 24px;
+    }
+    .implementation-patterns-page .visual-stage {
+      width: 80%;
+      margin: 0 auto;
+      aspect-ratio: 1260 / 780;
+    }
+    .implementation-patterns-page .viz-svg {
+      width: 100%;
+      height: 100%;
+      max-height: none;
+    }
+    .implementation-patterns-page .takeaway-line {
+      margin-top: 32px;
+    }
+    .implementation-patterns-page .page-writeup {
+      position: static;
+      margin-top: 0;
+      clear: both;
+    }
+
+    .deck-footer {
+      z-index: 20;
+      min-width: 0;
+      padding: 0 26px;
+      display: grid;
+      grid-template-columns: 140px minmax(0, 1fr) 140px;
+      align-items: center;
+      gap: 18px;
+      border-top: 1px solid var(--border);
+      background: var(--header);
+    }
+    .page-counter {
+      color: var(--muted);
+      font: 700 12px ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .progress {
+      min-width: 0;
+      display: grid;
+      grid-template-columns: repeat(9, minmax(12px, 1fr));
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .progress::-webkit-scrollbar { display: none; }
+    .progress button {
+      height: 30px;
+      min-width: 28px;
+      padding: 0 4px;
+      border: 1px solid #34414a;
+      border-radius: 4px;
+      background: var(--surface);
+      color: #93a3ac;
+      cursor: pointer;
+      font: 780 11px ui-monospace, SFMono-Regular, Menlo, monospace;
+      line-height: 1;
+      transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
+    }
+    .progress button:hover {
+      border-color: #60727d;
+      background: var(--surface-2);
+      color: var(--text);
+    }
+    .progress button.active {
+      border-color: var(--cyan);
+      background: #0b2d2a;
+      color: var(--cyan);
+      box-shadow: inset 0 -3px 0 var(--cyan);
+    }
+    .deck-controls {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+    .icon-button {
+      width: 42px;
+      height: 38px;
+      display: grid;
+      place-items: center;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      font-size: 22px;
+      line-height: 1;
+    }
+    .icon-button:hover {
+      border-color: var(--cyan);
+      color: var(--cyan);
+    }
+    .icon-button:disabled {
+      cursor: default;
+      opacity: .35;
+    }
+
+    @media (max-width: 1080px) {
+      .page { padding: 28px 24px; }
+      h1 { font-size: 48px; }
+      h2 { font-size: 34px; }
+      .hero .visual-page {
+        grid-template-columns: minmax(0, .82fr) minmax(500px, 1.18fr);
+      }
+      .hero .lead { font-size: 18px; }
+      .runtime-step-explanations {
+        grid-template-columns: 1fr;
+        gap: 30px;
+      }
+    }
+
+    @media (max-width: 760px) {
+      body { overflow: auto; }
+      .deck-shell {
+        min-height: 100vh;
+        height: auto;
+        grid-template-rows: 58px minmax(calc(100vh - 116px), auto) 58px;
+      }
+      .deck-header { padding: 0 14px; }
+      .brand-topic,
+      .artifact-note { display: none; }
+      .brand-name { font-size: 13px; }
+      .deck { min-height: calc(100vh - 116px); }
+      .page {
+        position: relative;
+        min-height: calc(100vh - 116px);
+        padding: 26px 16px;
+      }
+      .page:not(.active) { display: none; }
+      .visual-page { min-height: calc(100vh - 168px); }
+      h1 { font-size: 38px; }
+      h2 { font-size: 30px; }
+      .lead { font-size: 17px; }
+      .hero .visual-page { grid-template-columns: 1fr; }
+      .hero .viz-svg { max-height: none; }
+      .lifecycle-map {
+        overflow-x: auto;
+        scrollbar-color: #40505f transparent;
+      }
+      .lifecycle-map-inner {
+        min-width: 980px;
+      }
+      .code-dialog {
+        width: calc(100vw - 24px);
+        height: calc(100vh - 24px);
+        max-height: calc(100vh - 24px);
+      }
+      .code-lens-header {
+        padding: 12px;
+      }
+      .code-lens-title {
+        grid-template-columns: 1fr;
+        gap: 3px;
+      }
+      .code-lens-title strong {
+        font-size: 17px;
+      }
+      .code-example-grid,
+      .code-example-grid.binding-layout {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .binding-concept-line {
+        flex-direction: column;
+      }
+      .binding-concept-connector {
+        min-height: 42px;
+        flex-basis: 42px;
+      }
+      .binding-concept-connector span {
+        transform: rotate(90deg);
+      }
+      .code-example-panel pre {
+        padding: 16px;
+        font-size: 13px;
+      }
+      .visual-stage {
+        overflow-x: auto;
+        scrollbar-color: #40505f transparent;
+      }
+      .viz-svg {
+        min-width: 760px;
+        max-height: none;
+      }
+      .page-writeup {
+        padding: 26px 0 38px;
+        grid-template-columns: 1fr;
+        gap: 24px;
+      }
+      .talk-track {
+        padding-left: 18px;
+      }
+      .step-explanations {
+        grid-template-columns: 1fr;
+        gap: 30px;
+      }
+      .runtime-step-explanations {
+        grid-template-columns: 1fr;
+      }
+      .two-audiences-page .page-writeup {
+        margin-top: 40px;
+      }
+      .implementation-patterns-page .page-heading {
+        margin: 0 0 20px;
+      }
+      .implementation-patterns-page .visual-page {
+        padding: 18px 0 48px;
+      }
+      .implementation-patterns-page .visual-stage {
+        width: 100%;
+        aspect-ratio: auto;
+      }
+      .implementation-patterns-page .viz-svg {
+        height: auto;
+      }
+      .step-definition {
+        grid-template-columns: 1fr;
+        gap: 5px;
+      }
+      .deck-footer {
+        position: sticky;
+        bottom: 0;
+        padding: 0 14px;
+        grid-template-columns: 64px minmax(0, 1fr) 96px;
+        gap: 10px;
+      }
+      .progress {
+        display: flex;
+        gap: 4px;
+        overflow-x: auto;
+        scrollbar-width: none;
+      }
+      .progress::-webkit-scrollbar { display: none; }
+      .progress button { flex: 0 0 30px; }
+      .icon-button { width: 40px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="deck-shell">
+    <header class="deck-header">
+      <div class="brand">
+        <span class="brand-mark">TOOLS</span>
+        <span class="brand-name">Agent Harness Briefing</span>
+        <span class="brand-topic">Tool catalogs, bindings, and runtime routing</span>
+      </div>
+      <span class="artifact-note">Standalone · local only</span>
+    </header>
+
+    <main class="deck" aria-live="polite">
+      <section class="page agent-recap-page active" data-title="AI Agents 101 recap" aria-hidden="false">
+        <div class="page-inner">
+          <div class="visual-page">
+            <div class="page-heading">
+              <span class="page-label">Recap · AI Agents 101</span>
+              <h1>Models propose. The agent harness <span class="accent">acts.</span></h1>
+              <p class="lead">Generation and execution are separate. The harness connects them and keeps the task moving.</p>
+
+              <div class="recap-facts">
+                <div class="recap-fact">
+                  <span class="recap-number">01</span>
+                  <div>
+                    <strong>A model produces outputs—not external side effects.</strong>
+                    <p>A model alone returns text or a structured tool-call request. It does not itself change an external system.</p>
+                  </div>
+                </div>
+                <div class="recap-fact">
+                  <span class="recap-number">02</span>
+                  <div>
+                    <strong>The agent harness owns execution.</strong>
+                    <p>It supplies context and tools, receives the model output, validates the request, executes approved calls, and returns results.</p>
+                  </div>
+                </div>
+                <div class="recap-fact">
+                  <span class="recap-number">03</span>
+                  <div>
+                    <strong>ReAct interleaves reasoning and acting.</strong>
+                    <p>Choose the next step → request an action → observe the result → repeat until an answer or stop condition.</p>
+                  </div>
+                </div>
+                <div class="recap-fact">
+                  <span class="recap-number">04</span>
+                  <div>
+                    <strong>Tool use has two control layers.</strong>
+                    <p>Tool-capable model APIs support native function calling; the harness can add instructions for when and how tools should be used.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="visual-stage">
+              <svg class="viz-svg" viewBox="0 0 680 590" role="img" aria-labelledby="recap-title recap-desc">
+              <title id="recap-title">The agent harness owns a ReAct-style tool loop</title>
+              <desc id="recap-desc">The model proposes text or a tool call. The harness executes approved tool calls, returns observations, and invokes the model again until the task is complete.</desc>
+              <defs>
+                <marker id="recap-arrow-cyan" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+                  <path d="M 0 0 L 10 5 L 0 10 z" fill="#00eadb"/>
+                </marker>
+                <marker id="recap-arrow-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+                  <path d="M 0 0 L 10 5 L 0 10 z" fill="#ff7047"/>
+                </marker>
+                <marker id="recap-arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+                  <path d="M 0 0 L 10 5 L 0 10 z" fill="#45f57e"/>
+                </marker>
+                <marker id="recap-arrow-violet" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+                  <path d="M 0 0 L 10 5 L 0 10 z" fill="#ad71ff"/>
+                </marker>
+              </defs>
+
+              <circle cx="340" cy="295" r="242" class="structural" stroke-dasharray="5 12"/>
+              <path d="M424 88 C500 97 543 151 552 214" class="flow flow-orange flow-line" marker-end="url(#recap-arrow-orange)"/>
+              <path d="M552 376 C523 449 473 490 424 502" class="flow flow-green flow-line" marker-end="url(#recap-arrow-green)"/>
+              <path d="M256 502 C186 484 121 435 105 379" class="flow flow-violet flow-line" marker-end="url(#recap-arrow-violet)"/>
+              <path d="M105 211 C133 142 200 97 256 88" class="flow flow-line" marker-end="url(#recap-arrow-cyan)"/>
+
+              <path d="M340 172 V197 M438 295 H491 M340 393 V418 M242 295 H189" class="structural" stroke-dasharray="4 7"/>
+
+              <circle cx="340" cy="295" r="98" fill="#242006" stroke="#ffd400" stroke-width="4" class="pulse-ring"/>
+              <circle cx="340" cy="295" r="73" fill="#151306" stroke="#756717" stroke-width="2"/>
+              <text x="340" y="278" text-anchor="middle" class="big-label">AGENT</text>
+              <text x="340" y="310" text-anchor="middle" class="big-label">HARNESS</text>
+              <text x="340" y="333" text-anchor="middle" class="mono tiny" fill="#ffd400">
+                <tspan x="340">owns the loop</tspan>
+                <tspan x="340" dy="18">+ execution</tspan>
+              </text>
+
+              <g transform="translate(340 88)">
+                <circle r="84" fill="#092725" stroke="#00eadb" stroke-width="4"/>
+                <text x="0" y="-13" text-anchor="middle" class="big-label">REASON</text>
+                <text x="0" y="15" text-anchor="middle" class="label">model</text>
+                <text x="0" y="38" text-anchor="middle" class="mono tiny" fill="#00eadb">text or tool call</text>
+              </g>
+
+              <g transform="translate(575 295)">
+                <circle r="84" fill="#2b130e" stroke="#ff7047" stroke-width="4"/>
+                <text x="0" y="-10" text-anchor="middle" class="big-label">ACT</text>
+                <text x="0" y="18" text-anchor="middle" class="label">harness runs</text>
+                <text x="0" y="41" text-anchor="middle" class="mono tiny" fill="#ff7047">approved tool</text>
+              </g>
+
+              <g transform="translate(340 502)">
+                <circle r="84" fill="#0d2816" stroke="#45f57e" stroke-width="4"/>
+                <text x="0" y="-10" text-anchor="middle" class="big-label">OBSERVE</text>
+                <text x="0" y="18" text-anchor="middle" class="label">tool result</text>
+                <text x="0" y="41" text-anchor="middle" class="mono tiny" fill="#45f57e">returned to harness</text>
+              </g>
+
+              <g transform="translate(105 295)">
+                <circle r="84" fill="#181127" stroke="#ad71ff" stroke-width="4"/>
+                <text x="0" y="-10" text-anchor="middle" class="big-label">REPEAT</text>
+                <text x="0" y="18" text-anchor="middle" class="label">next model turn</text>
+                <text x="0" y="41" text-anchor="middle" class="mono tiny" fill="#ad71ff">result + context</text>
+              </g>
+              </svg>
+            </div>
+          </div>
+
+          <section class="page-writeup" aria-labelledby="writeup-1">
+            <div class="writeup-copy">
+              <span class="writeup-label">Page explanation</span>
+              <h3 id="writeup-1">A model can request an action; the surrounding agent system performs it.</h3>
+              <p>A standalone language model generates an output. With a tool-capable API, that output may be final text or a structured function call. The agent harness supplies tool definitions and instructions, validates the returned call, executes approved code, and sends the observation back to the model. ReAct describes the broader pattern of interleaving reasoning, action, and observations; implementations do not need to expose private reasoning traces to users.</p>
+              <p>Sources: <a href="https://developers.openai.com/api/docs/guides/function-calling" target="_blank" rel="noreferrer">OpenAI function calling guide</a> · <a href="https://arxiv.org/abs/2210.03629" target="_blank" rel="noreferrer">ReAct paper</a></p>
+            </div>
+            <div class="talk-track">
+              <strong>Suggested talk track</strong>
+              <ul>
+                <li>“The model proposes the next output. It does not directly change Jira, send an email, or invoke our code.”</li>
+                <li>“Native function calling gives the model a structured way to request a tool; the harness still owns validation and execution.”</li>
+                <li>“The result becomes the next observation, and the harness repeats the loop until the model returns a final answer.”</li>
+              </ul>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <section class="page tool-lifecycle-page" data-title="Tool setup" aria-hidden="true">
+        <div class="page-inner">
+          <div class="visual-page">
+            <div class="page-heading">
+              <span class="page-label">Application setup · once</span>
+              <h2>A function becomes an agent tool in four deliberate steps.</h2>
+              <p class="lead">Implementation provides behavior. Definition, binding, and registration make that behavior usable by the harness.</p>
+            </div>
+
+            <div class="lifecycle-map">
+              <div class="lifecycle-map-inner">
+                <svg class="viz-svg lifecycle-map-svg" viewBox="0 0 1260 315" role="img" aria-labelledby="setup-lifecycle-title setup-lifecycle-desc">
+                  <title id="setup-lifecycle-title">Tool application setup lifecycle</title>
+                  <desc id="setup-lifecycle-desc">A tool moves through implementation, model-facing definition, trusted binding, and harness registration.</desc>
+                  <defs>
+                    <linearGradient id="setup-gradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                      <stop offset="0%" stop-color="#ff7047"/>
+                      <stop offset="35%" stop-color="#4b8dff"/>
+                      <stop offset="68%" stop-color="#ffd400"/>
+                      <stop offset="100%" stop-color="#45f57e"/>
+                    </linearGradient>
+                    <marker id="setup-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+                      <path d="M0 0 L10 5 L0 10Z" fill="#45f57e"/>
+                    </marker>
+                  </defs>
+
+                  <text x="60" y="30" class="mono phase-tag" fill="#ffd400">01 · APPLICATION SETUP · ONCE</text>
+
+                  <path d="M58 150 C190 150 286 95 430 95 S595 150 715 150 S862 95 1000 95 H1160"
+                        fill="none" stroke="#263740" stroke-width="20" stroke-linecap="round"/>
+                  <path d="M58 150 C190 150 286 95 430 95 S595 150 715 150 S862 95 1000 95 H1160"
+                        fill="none" stroke="url(#setup-gradient)" stroke-width="5" stroke-linecap="round"
+                        stroke-dasharray="12 12" marker-end="url(#setup-arrow)" class="flow-line"/>
+
+                  <g transform="translate(145 150)">
+                    <circle r="78" fill="none" stroke="#6c3425" stroke-width="2" stroke-dasharray="5 8"/>
+                    <circle r="62" fill="#2b130e" stroke="#ff7047" stroke-width="4"/>
+                    <path d="M-31 -20 L-49 0 L-31 20 M31 -20 L49 0 L31 20" fill="none" stroke="#ff7047" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+                    <text x="0" y="8" text-anchor="middle" class="mono small" fill="#ffb29d">def</text>
+                  </g>
+                  <text x="145" y="247" text-anchor="middle" class="label">IMPLEMENT</text>
+                  <text x="145" y="270" text-anchor="middle" class="mono tiny muted">ordinary Python</text>
+
+                  <g transform="translate(430 95)">
+                    <circle r="78" fill="none" stroke="#315d9d" stroke-width="2" stroke-dasharray="5 8"/>
+                    <circle r="62" fill="#101d34" stroke="#4b8dff" stroke-width="4"/>
+                    <path d="M-27 -33 H12 L30 -15 V35 H-27Z M12 -33 V-15 H30" fill="none" stroke="#4b8dff" stroke-width="4" stroke-linejoin="round"/>
+                    <path d="M-13 -5 H14 M-13 10 H14 M-13 25 H5" stroke="#9fc0ff" stroke-width="4" stroke-linecap="round"/>
+                  </g>
+                  <text x="430" y="192" text-anchor="middle" class="label">DEFINE</text>
+                  <text x="430" y="215" text-anchor="middle" class="mono tiny muted">name · description · schema</text>
+
+                  <g transform="translate(715 150)">
+                    <circle r="78" fill="none" stroke="#756719" stroke-width="2" stroke-dasharray="5 8"/>
+                    <circle r="62" fill="#242006" stroke="#ffd400" stroke-width="4"/>
+                    <rect x="-43" y="-17" width="54" height="34" rx="17" fill="none" stroke="#ffd400" stroke-width="5" transform="rotate(-24)"/>
+                    <rect x="-11" y="-17" width="54" height="34" rx="17" fill="none" stroke="#ffd400" stroke-width="5" transform="rotate(-24)"/>
+                  </g>
+                  <text x="715" y="247" text-anchor="middle" class="label">BIND</text>
+                  <text x="715" y="270" text-anchor="middle" class="mono tiny muted">contract ↔ executor</text>
+
+                  <g transform="translate(1000 95)">
+                    <circle r="78" fill="none" stroke="#24673a" stroke-width="2" stroke-dasharray="5 8"/>
+                    <circle r="62" fill="#0d2816" stroke="#45f57e" stroke-width="4"/>
+                    <ellipse cx="-7" cy="-23" rx="29" ry="12" fill="none" stroke="#45f57e" stroke-width="4"/>
+                    <path d="M-36 -23 V22 C-36 38 22 38 22 22 V-23 M-36 0 C-36 16 22 16 22 0" fill="none" stroke="#45f57e" stroke-width="4"/>
+                    <path d="M36 -6 V24 M21 9 H51" stroke="#b7ffc9" stroke-width="5" stroke-linecap="round"/>
+                  </g>
+                  <text x="1000" y="192" text-anchor="middle" class="label">REGISTER</text>
+                  <text x="1000" y="215" text-anchor="middle" class="mono tiny muted">install binding in harness</text>
+
+                  <path d="M60 294 H335 M925 294 H1200" stroke="#24673a" stroke-width="2"/>
+                  <text x="630" y="300" text-anchor="middle" class="mono tiny" fill="#45f57e">REGISTERED TOOL = MODEL CONTRACT + TRUSTED EXECUTION ROUTE</text>
+                </svg>
+
+                <button class="setup-hotspot" type="button" data-setup-step="implementation" aria-haspopup="dialog" aria-controls="setup-code-dialog" aria-label="Open the implementation Python example"></button>
+                <button class="setup-hotspot" type="button" data-setup-step="definition" aria-haspopup="dialog" aria-controls="setup-code-dialog" aria-label="Open the model-facing definition Python example"></button>
+                <button class="setup-hotspot" type="button" data-setup-step="binding" aria-haspopup="dialog" aria-controls="setup-code-dialog" aria-label="Open the trusted binding Python example"></button>
+                <button class="setup-hotspot" type="button" data-setup-step="registration" aria-haspopup="dialog" aria-controls="setup-code-dialog" aria-label="Open the harness registration Python example"></button>
+              </div>
+            </div>
+          </div>
+
+          <section class="page-writeup lifecycle-writeup" aria-labelledby="writeup-2">
+            <div class="writeup-copy">
+              <span class="writeup-label">Page explanation</span>
+              <h3 id="writeup-2">Four setup steps turn ordinary code into an agent tool.</h3>
+              <p>First, we write the code that does the work. Next, we describe the tool in a format the model can understand. We then connect that description to the real code. This is binding. Finally, we add the complete tool to the harness registry. This is registration.</p>
+            </div>
+            <div class="talk-track">
+              <strong>Suggested talk track</strong>
+              <ul>
+                <li>“The function does the work. The definition explains that work to the model.”</li>
+                <li>“Bind connects the tool name and description to the code that will run.”</li>
+                <li>“Register adds that connected tool to the harness’s list of tools.”</li>
+              </ul>
+            </div>
+            <div class="step-explanations" aria-label="Description of each application setup step">
+              <div class="step-phase">
+                <strong>Create the tool</strong>
+                <dl>
+                  <div class="step-definition">
+                    <dt>1. Implement</dt>
+                    <dd>Write the Python function, command wrapper, API adapter, or MCP call that does the work. At this point, it is only application code. The model does not know about it.</dd>
+                  </div>
+                  <div class="step-definition">
+                    <dt>2. Define</dt>
+                    <dd>Give the tool a name, a description, and a JSON Schema for its arguments. This tells the model what the tool does and what input it needs.</dd>
+                  </div>
+                </dl>
+              </div>
+              <div class="step-phase">
+                <strong>Add it to the harness</strong>
+                <dl>
+                  <div class="step-definition bind-step">
+                    <dt>3. Bind</dt>
+                    <dd>Connect the tool name and definition to the function, API, or MCP operation that will run. The harness also keeps details such as credentials, permissions, and timeouts.</dd>
+                  </div>
+                  <div class="step-definition">
+                    <dt>4. Register</dt>
+                    <dd>Add the connected tool to the harness registry so it can be found by name later. Some frameworks combine binding and registration in one decorator or helper.</dd>
+                  </div>
+                </dl>
+              </div>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <section class="page runtime-journey-page" data-title="Runtime tool journey" aria-hidden="true">
+        <div class="page-inner">
+          <div class="visual-page">
+            <div class="page-heading">
+              <span class="page-label">Agent loop · repeat</span>
+              <h2>The registered tool now enters the model-turn journey.</h2>
+              <p class="lead">The harness selects what the model may see, receives a tool request, and routes it through the trusted binding.</p>
+            </div>
+
+            <div class="lifecycle-map">
+              <div class="lifecycle-map-inner">
+                <svg class="viz-svg lifecycle-map-svg runtime-journey-svg" viewBox="0 0 1260 390" role="img" aria-labelledby="runtime-journey-title runtime-journey-desc">
+                  <title id="runtime-journey-title">Per-turn tool discovery, selection, and execution journey</title>
+                  <desc id="runtime-journey-desc">The harness discovers and filters registered tools, advertises definitions to the model, receives a selected tool name and arguments, resolves the trusted binding, executes it, and adds the observation to the agent loop.</desc>
+                  <defs>
+                    <linearGradient id="runtime-journey-gradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                      <stop offset="0%" stop-color="#00eadb"/>
+                      <stop offset="24%" stop-color="#4b8dff"/>
+                      <stop offset="43%" stop-color="#ff4fd8"/>
+                      <stop offset="63%" stop-color="#ffd400"/>
+                      <stop offset="82%" stop-color="#ff7047"/>
+                      <stop offset="100%" stop-color="#45f57e"/>
+                    </linearGradient>
+                    <marker id="runtime-journey-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+                      <path d="M0 0 L10 5 L0 10Z" fill="#45f57e"/>
+                    </marker>
+                  </defs>
+
+                  <text x="60" y="30" class="mono phase-tag" fill="#ffd400">02 · FOR A MODEL TURN · REPEAT</text>
+                  <text x="1200" y="30" text-anchor="end" class="small muted">The registered capability enters the agent loop</text>
+
+                  <path d="M60 210 C170 210 230 100 340 100 S425 210 535 210 S620 100 730 100 S815 210 925 210 S1010 100 1120 100 H1200"
+                        fill="none" stroke="#263740" stroke-width="20" stroke-linecap="round"/>
+                  <path d="M60 210 C170 210 230 100 340 100 S425 210 535 210 S620 100 730 100 S815 210 925 210 S1010 100 1120 100 H1200"
+                        fill="none" stroke="url(#runtime-journey-gradient)" stroke-width="5" stroke-linecap="round"
+                        stroke-dasharray="12 12" marker-end="url(#runtime-journey-arrow)" class="flow-line"/>
+
+                  <g transform="translate(145 210)">
+                    <circle r="71" fill="none" stroke="#176761" stroke-width="2" stroke-dasharray="5 8"/>
+                    <circle r="56" fill="#092725" stroke="#00eadb" stroke-width="4"/>
+                    <path d="M-29 -24 H29 L10 0 V24 L-10 14 V0Z" fill="none" stroke="#9ffff8" stroke-width="4" stroke-linejoin="round"/>
+                  </g>
+                  <text x="145" y="290" text-anchor="middle" class="runtime-label">DISCOVER / FILTER</text>
+                  <text x="145" y="314" text-anchor="middle" class="runtime-detail muted">available now?</text>
+
+                  <g transform="translate(340 100)">
+                    <circle r="71" fill="none" stroke="#315d9d" stroke-width="2" stroke-dasharray="5 8"/>
+                    <circle r="56" fill="#101d34" stroke="#4b8dff" stroke-width="4"/>
+                    <path d="M-25 -29 H9 L25 -13 V29 H-25Z M9 -29 V-13 H25" fill="none" stroke="#9fc0ff" stroke-width="4" stroke-linejoin="round"/>
+                    <path d="M-12 1 H11 M-12 15 H11" stroke="#9fc0ff" stroke-width="4" stroke-linecap="round"/>
+                  </g>
+                  <text x="340" y="180" text-anchor="middle" class="runtime-label">ADVERTISE</text>
+                  <text x="340" y="204" text-anchor="middle" class="runtime-detail muted">definitions → LLM</text>
+
+                  <g transform="translate(535 210)">
+                    <circle r="71" fill="none" stroke="#7b286c" stroke-width="2" stroke-dasharray="5 8"/>
+                    <circle r="56" fill="#291025" stroke="#ff4fd8" stroke-width="4"/>
+                    <path d="M-22 -26 L28 0 L-22 26Z" fill="none" stroke="#ff9beb" stroke-width="5" stroke-linejoin="round"/>
+                  </g>
+                  <text x="535" y="290" text-anchor="middle" class="runtime-label">MODEL SELECTS</text>
+                  <text x="535" y="314" text-anchor="middle" class="runtime-detail muted">name + arguments</text>
+
+                  <g transform="translate(730 100)">
+                    <circle r="71" fill="none" stroke="#756719" stroke-width="2" stroke-dasharray="5 8"/>
+                    <circle r="56" fill="#242006" stroke="#ffd400" stroke-width="4"/>
+                    <rect x="-39" y="-14" width="49" height="28" rx="14" fill="none" stroke="#fff19a" stroke-width="5" transform="rotate(-24)"/>
+                    <rect x="-10" y="-14" width="49" height="28" rx="14" fill="none" stroke="#fff19a" stroke-width="5" transform="rotate(-24)"/>
+                  </g>
+                  <text x="730" y="180" text-anchor="middle" class="runtime-label">RESOLVE / DISPATCH</text>
+                  <text x="730" y="204" text-anchor="middle" class="runtime-detail muted">name → binding</text>
+
+                  <g transform="translate(925 210)">
+                    <circle r="71" fill="none" stroke="#6c3425" stroke-width="2" stroke-dasharray="5 8"/>
+                    <circle r="56" fill="#2b130e" stroke="#ff7047" stroke-width="4"/>
+                    <path d="M-26 -30 L31 0 L-26 30Z" fill="none" stroke="#ffb29d" stroke-width="5" stroke-linejoin="round"/>
+                  </g>
+                  <text x="925" y="290" text-anchor="middle" class="runtime-label">EXECUTE</text>
+                  <text x="925" y="314" text-anchor="middle" class="runtime-detail muted">trusted code runs</text>
+
+                  <g transform="translate(1120 100)">
+                    <circle r="71" fill="none" stroke="#24673a" stroke-width="2" stroke-dasharray="5 8"/>
+                    <circle r="56" fill="#0d2816" stroke="#45f57e" stroke-width="4"/>
+                    <path d="M-27 0 L-9 20 L30 -23" fill="none" stroke="#b7ffc9" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+                  </g>
+                  <text x="1120" y="180" text-anchor="middle" class="runtime-label">OBSERVE</text>
+                  <text x="1120" y="204" text-anchor="middle" class="runtime-detail muted">result → agent loop</text>
+
+                  <path d="M60 360 H370 M890 360 H1200" stroke="#24673a" stroke-width="2"/>
+                  <text x="630" y="366" text-anchor="middle" class="mono tiny" fill="#45f57e">THE OBSERVATION BECOMES CONTEXT FOR THE NEXT REASONING TURN</text>
+                </svg>
+
+                <button class="runtime-hotspot" type="button" data-runtime-step="discovery" aria-haspopup="dialog" aria-controls="setup-code-dialog" aria-label="Open the discovery and filtering Python example"></button>
+                <button class="runtime-hotspot" type="button" data-runtime-step="advertise" aria-haspopup="dialog" aria-controls="setup-code-dialog" aria-label="Open the model advertisement Python example"></button>
+                <button class="runtime-hotspot" type="button" data-runtime-step="selection" aria-haspopup="dialog" aria-controls="setup-code-dialog" aria-label="Open the model tool selection Python example"></button>
+                <button class="runtime-hotspot" type="button" data-runtime-step="resolution" aria-haspopup="dialog" aria-controls="setup-code-dialog" aria-label="Open the tool resolution and dispatch Python example"></button>
+                <button class="runtime-hotspot" type="button" data-runtime-step="execution" aria-haspopup="dialog" aria-controls="setup-code-dialog" aria-label="Open the tool execution Python example"></button>
+                <button class="runtime-hotspot" type="button" data-runtime-step="observation" aria-haspopup="dialog" aria-controls="setup-code-dialog" aria-label="Open the tool observation Python example"></button>
+              </div>
+            </div>
+          </div>
+
+          <section class="page-writeup lifecycle-writeup" aria-labelledby="writeup-runtime">
+            <div class="writeup-copy">
+              <span class="writeup-label">Page explanation</span>
+              <h3 id="writeup-runtime">For each request, the harness chooses which tools the model may use.</h3>
+              <p>The tools are already registered. The harness removes any tools that are not allowed for this request and sends the remaining descriptions to the model. The model can then ask to use one tool. The harness finds the matching code, runs it, and sends the result back to the model.</p>
+            </div>
+            <div class="talk-track">
+              <strong>Suggested talk track</strong>
+              <ul>
+                <li>“Discover and filter means choosing which registered tools are allowed right now.”</li>
+                <li>“The model returns a tool name and arguments. It does not run the code itself.”</li>
+                <li>“The tool result is added to the conversation so the model can continue.”</li>
+              </ul>
+            </div>
+            <div class="step-explanations runtime-step-explanations" aria-label="Description of each runtime journey step">
+              <div class="step-phase">
+                <strong>Choose and describe tools</strong>
+                <dl>
+                  <div class="step-definition discover-step">
+                    <dt>5. Discover/filter</dt>
+                    <dd>Start with the known tools and remove any that this agent, user, or task is not allowed to use. The remaining tools are available for this request.</dd>
+                  </div>
+                  <div class="step-definition">
+                    <dt>6. Advertise</dt>
+                    <dd>Send the remaining tool names, descriptions, and argument schemas in the model provider’s tool-calling format. The real code and credentials stay inside the harness.</dd>
+                  </div>
+                </dl>
+              </div>
+              <div class="step-phase">
+                <strong>Handle the tool request</strong>
+                <dl>
+                  <div class="step-definition">
+                    <dt>7. Model selects</dt>
+                    <dd>The model returns the name of a tool and the arguments it wants to use. This is only a request. Nothing has run yet.</dd>
+                  </div>
+                  <div class="step-definition">
+                    <dt>8. Resolve/dispatch</dt>
+                    <dd>The harness finds the registered tool with that name. It checks that the tool is allowed and that the arguments match the schema.</dd>
+                  </div>
+                </dl>
+              </div>
+              <div class="step-phase">
+                <strong>Run the tool and continue</strong>
+                <dl>
+                  <div class="step-definition">
+                    <dt>9. Execute</dt>
+                    <dd>The harness calls the connected Python function, REST adapter, or MCP operation. It controls credentials, timeouts, and errors.</dd>
+                  </div>
+                  <div class="step-definition">
+                    <dt>10. Observe</dt>
+                    <dd>Add the tool result or error to the message history as a tool response. The model uses it in the next step or in its final answer.</dd>
+                  </div>
+                </dl>
+              </div>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <section class="page two-audiences-page" data-title="Two audiences" aria-hidden="true">
+        <div class="page-inner">
+          <div class="visual-page">
+            <div class="page-heading">
+              <span class="page-label">One tool, two audiences</span>
+              <h2>The model receives a declaration. The harness retains execution authority.</h2>
+            </div>
+
+            <div class="visual-stage">
+              <svg class="viz-svg" viewBox="0 0 1260 455" role="img" aria-labelledby="split-title split-desc">
+              <title id="split-title">A tool identity splits into a model declaration and a harness execution binding</title>
+              <desc id="split-desc">The model sees a name, description, and schema. The harness keeps the executor, target, credentials, and policy.</desc>
+              <defs>
+                <marker id="split-cyan" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+                  <path d="M 0 0 L 10 5 L 0 10 z" fill="#00eadb"/>
+                </marker>
+                <marker id="split-yellow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+                  <path d="M 0 0 L 10 5 L 0 10 z" fill="#ffd400"/>
+                </marker>
+              </defs>
+
+              <circle cx="630" cy="225" r="82" fill="#172128" stroke="#f5f8fa" stroke-width="4"/>
+              <circle cx="630" cy="225" r="59" fill="#0d1318" stroke="#5a6870" stroke-width="2"/>
+              <text x="630" y="216" text-anchor="middle" class="big-label">TOOL</text>
+              <text x="630" y="247" text-anchor="middle" class="mono tiny">stable identity</text>
+
+              <path d="M548 225 C438 225 381 132 266 132" class="flow flow-line" marker-end="url(#split-cyan)"/>
+              <path d="M712 225 C823 225 878 132 994 132" class="flow flow-yellow flow-line" marker-end="url(#split-yellow)"/>
+
+              <g transform="translate(225 132)">
+                <circle cx="0" cy="0" r="102" fill="#092725" stroke="#00eadb" stroke-width="4"/>
+                <circle cx="-33" cy="-12" r="23" fill="none" stroke="#00eadb" stroke-width="4"/>
+                <circle cx="33" cy="-12" r="23" fill="none" stroke="#00eadb" stroke-width="4"/>
+                <path d="M-10 -12 H10 M-64 -12 H-56 M56 -12 H64" stroke="#00eadb" stroke-width="4"/>
+                <text x="0" y="48" text-anchor="middle" class="big-label">MODEL</text>
+              </g>
+              <text x="224" y="275" text-anchor="middle" class="label" fill="#00eadb">name</text>
+              <text x="224" y="307" text-anchor="middle" class="label" fill="#00eadb">description</text>
+              <text x="224" y="339" text-anchor="middle" class="label" fill="#00eadb">input schema</text>
+              <text x="224" y="384" text-anchor="middle" class="mono small muted">enough to request the call</text>
+
+              <g transform="translate(1035 132)">
+                <circle cx="0" cy="0" r="102" fill="#242006" stroke="#ffd400" stroke-width="4"/>
+                <circle cx="0" cy="0" r="42" fill="none" stroke="#ffd400" stroke-width="7" stroke-dasharray="10 7"/>
+                <circle cx="0" cy="0" r="14" fill="#ffd400"/>
+                <text x="0" y="76" text-anchor="middle" class="big-label">HARNESS</text>
+              </g>
+              <text x="1035" y="275" text-anchor="middle" class="label" fill="#ffd400">executor + target</text>
+              <text x="1035" y="307" text-anchor="middle" class="label" fill="#ffd400">credentials + policy</text>
+              <text x="1035" y="339" text-anchor="middle" class="label" fill="#ffd400">validation + routing</text>
+              <text x="1035" y="384" text-anchor="middle" class="mono small muted">authority to perform the call</text>
+
+              <text x="630" y="395" text-anchor="middle" class="mono small" fill="#f5f8fa">registry binding</text>
+              <path d="M630 318 V368" stroke="#f5f8fa" stroke-width="2"/>
+              </svg>
+            </div>
+
+            <pre class="code-strip"><span class="cyan">model sees</span>  name · description · JSON Schema      <span class="yellow">harness keeps</span>  callable · endpoint · secret · policy</pre>
+          </div>
+
+          <section class="page-writeup" aria-labelledby="writeup-3">
+            <div class="writeup-copy">
+              <span class="writeup-label">Page explanation</span>
+              <h3 id="writeup-3">The model knows what the tool does. The harness knows how to run it.</h3>
+              <p>The model receives the tool’s name, description, and argument schema. It does not receive the Python function, API credentials, permissions, or timeout settings. Those details stay inside the harness. The model can ask to use a tool, but the harness checks the request and decides whether to run it.</p>
+            </div>
+            <div class="talk-track">
+              <strong>Suggested talk track</strong>
+              <ul>
+                <li>“The model receives a tool description, not the real function or its credentials.”</li>
+                <li>“The tool name connects the model’s request to the correct code inside the harness.”</li>
+                <li>“The model asks for a tool. The application decides whether and how to run it.”</li>
+              </ul>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <section class="page implementation-patterns-page" data-title="Implementation patterns" aria-hidden="true">
+        <div class="page-inner">
+          <div class="visual-page">
+            <div class="page-heading">
+              <span class="page-label">One role, many designs</span>
+              <h2>A registry is a responsibility, not a required data structure.</h2>
+              <p class="lead">Look past framework terminology. Find the hub that advertises capabilities and resolves the selected identity.</p>
+            </div>
+
+            <div class="visual-stage">
+              <svg class="viz-svg" viewBox="0 0 1260 780" role="img" aria-labelledby="wheel-title wheel-desc">
+              <title id="wheel-title">Six implementation patterns around one effective registry role</title>
+              <desc id="wheel-desc">A static map, decorator, plugin container, workflow graph, catalog service, or hardcoded dispatcher can implement the same logical registry role.</desc>
+
+              <circle cx="630" cy="360" r="190" class="structural" stroke-dasharray="4 10"/>
+              <path d="M630 256 V151
+                       M630 464 V574
+                       M722 312 L873 233
+                       M722 408 L873 487
+                       M538 408 L387 487
+                       M538 312 L387 233"
+                    fill="none" stroke="#35454f" stroke-width="2"/>
+
+              <circle cx="630" cy="360" r="104" fill="#092725" stroke="#00eadb" stroke-width="4"/>
+              <circle cx="630" cy="360" r="79" fill="#0d3935" stroke="#197d75" stroke-width="2"/>
+              <text x="630" y="344" text-anchor="middle" class="big-label">EFFECTIVE</text>
+              <text x="630" y="376" text-anchor="middle" class="big-label">REGISTRY</text>
+              <text x="630" y="406" text-anchor="middle" class="mono tiny" fill="#00eadb">catalog + resolver</text>
+
+              <g transform="translate(630 90)">
+                <circle r="61" fill="#2b130e" stroke="#ff7047" stroke-width="3"/>
+                <path d="M-31 -19 H31 M-31 0 H31 M-31 19 H31" stroke="#ff7047" stroke-width="4" stroke-linecap="round"/>
+                <text x="84" y="-5" class="label">static map</text>
+                <text x="84" y="18" class="mono tiny muted">dict[name, tool]</text>
+              </g>
+
+              <g transform="translate(927 205)">
+                <circle r="61" fill="#231f05" stroke="#ffd400" stroke-width="3"/>
+                <text x="0" y="10" text-anchor="middle" class="big-label" fill="#ffd400">@tool</text>
+                <text x="0" y="88" text-anchor="middle" class="label">decorator</text>
+                <text x="0" y="109" text-anchor="middle" class="mono tiny muted">startup discovery</text>
+              </g>
+
+              <g transform="translate(927 515)">
+                <circle r="61" fill="#0d2816" stroke="#45f57e" stroke-width="3"/>
+                <path d="M-24 -23 H-2 V-40 H19 V-23 H38 V-2 H19 V17 H-2 V-2 H-24Z" fill="none" stroke="#45f57e" stroke-width="4"/>
+                <text x="0" y="88" text-anchor="middle" class="label">plugins</text>
+                <text x="0" y="109" text-anchor="middle" class="mono tiny muted">module container</text>
+              </g>
+
+              <g transform="translate(630 635)">
+                <circle r="61" fill="#291025" stroke="#ff4fd8" stroke-width="3"/>
+                <circle cx="-23" cy="-14" r="8" fill="#ff4fd8"/>
+                <circle cx="22" cy="-14" r="8" fill="#ff4fd8"/>
+                <circle cx="0" cy="23" r="8" fill="#ff4fd8"/>
+                <path d="M-15 -9 L-5 15 M15 -9 L5 15 M-15 -14 H14" stroke="#ff4fd8" stroke-width="3"/>
+                <text x="0" y="88" text-anchor="middle" class="label">workflow graph</text>
+                <text x="0" y="109" text-anchor="middle" class="mono tiny muted">tool name → node</text>
+              </g>
+
+              <g transform="translate(333 515)">
+                <circle r="61" fill="#181127" stroke="#ad71ff" stroke-width="3"/>
+                <ellipse cx="0" cy="-18" rx="31" ry="12" fill="none" stroke="#ad71ff" stroke-width="4"/>
+                <path d="M-31 -18 V22 C-31 38 31 38 31 22 V-18 M-31 1 C-31 17 31 17 31 1" fill="none" stroke="#ad71ff" stroke-width="4"/>
+                <text x="0" y="88" text-anchor="middle" class="label">catalog service</text>
+                <text x="0" y="109" text-anchor="middle" class="mono tiny muted">dynamic metadata</text>
+              </g>
+
+              <g transform="translate(333 205)">
+                <circle r="61" fill="#101d34" stroke="#4b8dff" stroke-width="3"/>
+                <path d="M-35 -25 L-5 0 L-35 25 M5 -25 L35 0 L5 25" fill="none" stroke="#4b8dff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+                <text x="0" y="88" text-anchor="middle" class="label">dispatcher</text>
+                <text x="0" y="109" text-anchor="middle" class="mono tiny muted">if name == ...</text>
+              </g>
+              </svg>
+            </div>
+
+            <div class="takeaway-line">Different mechanics. The same catalog, resolution, and execution responsibilities.</div>
+          </div>
+
+          <section class="page-writeup" aria-labelledby="writeup-4">
+            <div class="writeup-copy">
+              <span class="writeup-label">Page explanation</span>
+              <h3 id="writeup-4">A tool registry can be built in several ways.</h3>
+              <p>A small application may use a Python dictionary that maps tool names to functions. A framework may collect decorated functions when it starts. Plugins, workflow nodes, and remote catalog services can also provide tools. Even an <code>if/elif</code> block can do the same job. The code may look different, but every approach must list the available tools and find the correct code for a selected tool name.</p>
+            </div>
+            <div class="talk-track">
+              <strong>Suggested talk track</strong>
+              <ul>
+                <li>“A simple dictionary works when the tool list rarely changes.”</li>
+                <li>“Plugins or remote catalogs help when tools can change while the application is running.”</li>
+                <li>“In every design, each tool name must lead to one clear execution route.”</li>
+              </ul>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <section class="page request-catalog-page" data-title="Request-specific catalog" aria-hidden="true">
+        <div class="page-inner">
+          <div class="visual-page">
+            <div class="page-heading">
+              <span class="page-label">Runtime context matters</span>
+              <h2>The global tool pool passes through a request-specific policy funnel.</h2>
+              <p class="lead">The useful registry is not simply “everything installed.” It is what this agent and user may use for this task.</p>
+            </div>
+
+            <div class="visual-stage">
+              <svg class="viz-svg" viewBox="0 0 1260 500" role="img" aria-labelledby="funnel-title funnel-desc">
+              <title id="funnel-title">Tool pool filtered into an effective per-request catalog</title>
+              <desc id="funnel-desc">Application, plugin, and remote tools enter a policy funnel. Authorized read tools reach the model while a production restart tool is rejected.</desc>
+
+              <circle cx="130" cy="77" r="58" fill="#101d34" stroke="#4b8dff" stroke-width="3"/>
+              <text x="130" y="72" text-anchor="middle" class="label">app</text>
+              <text x="130" y="96" text-anchor="middle" class="mono tiny">tools</text>
+              <circle cx="325" cy="77" r="58" fill="#291025" stroke="#ff4fd8" stroke-width="3"/>
+              <text x="325" y="72" text-anchor="middle" class="label">plugin</text>
+              <text x="325" y="96" text-anchor="middle" class="mono tiny">tools</text>
+              <circle cx="520" cy="77" r="58" fill="#181127" stroke="#ad71ff" stroke-width="3"/>
+              <text x="520" y="72" text-anchor="middle" class="label">remote</text>
+              <text x="520" y="96" text-anchor="middle" class="mono tiny">tools</text>
+
+              <path d="M130 135 V165 M325 135 V165 M520 135 V165" class="structural"/>
+              <path d="M45 165 H605 L470 350 H180 Z" fill="#181c11" stroke="#ffd400" stroke-width="4"/>
+              <text x="325" y="208" text-anchor="middle" class="big-label" fill="#ffd400">CONTEXT + POLICY</text>
+              <path d="M96 226 H554" stroke="#706317" stroke-width="2" stroke-dasharray="9 8"/>
+              <text x="325" y="260" text-anchor="middle" class="mono small">agent · user · task · permissions</text>
+              <path d="M134 280 H516" stroke="#706317" stroke-width="2" stroke-dasharray="9 8"/>
+              <text x="325" y="313" text-anchor="middle" class="mono tiny muted">operations-assistant · platform-engineer</text>
+              <text x="325" y="333" text-anchor="middle" class="mono tiny muted">read-only</text>
+
+              <path d="M235 350 V377" class="flow flow-line"/>
+              <path d="M415 350 V377" class="flow flow-green flow-line"/>
+              <circle cx="235" cy="435" r="58" fill="#092725" stroke="#00eadb" stroke-width="3"/>
+              <text x="235" y="429" text-anchor="middle" class="mono tiny">get_service</text>
+              <text x="235" y="450" text-anchor="middle" class="mono tiny">_details</text>
+              <circle cx="415" cy="435" r="58" fill="#0d2816" stroke="#45f57e" stroke-width="3"/>
+              <text x="415" y="429" text-anchor="middle" class="mono tiny">get_current</text>
+              <text x="415" y="450" text-anchor="middle" class="mono tiny">_time</text>
+
+              <path d="M605 210 C680 210 704 175 762 175" class="flow flow-orange flow-line"/>
+              <circle cx="820" cy="175" r="58" fill="#2b130e" stroke="#ff7047" stroke-width="3"/>
+              <path d="M790 145 L850 205 M850 145 L790 205" stroke="#ff7047" stroke-width="5" stroke-linecap="round"/>
+              <text x="820" y="258" text-anchor="middle" class="mono small" fill="#ff7047">restart_production</text>
+              <text x="820" y="283" text-anchor="middle" class="small muted">not advertised</text>
+
+              <path d="M473 435 C650 435 770 380 928 380" class="flow flow-line"/>
+              <g transform="translate(1040 380)">
+                <circle r="112" fill="#092725" stroke="#00eadb" stroke-width="4" class="pulse-ring"/>
+                <circle r="84" fill="#0d3935" stroke="#197d75" stroke-width="2"/>
+                <text x="0" y="-14" text-anchor="middle" class="big-label">EFFECTIVE</text>
+                <text x="0" y="20" text-anchor="middle" class="big-label">CATALOG</text>
+                <text x="0" y="56" text-anchor="middle" class="mono tiny">sent to model</text>
+              </g>
+              </svg>
+            </div>
+
+            <div class="takeaway-line">A shared cache can supply metadata. It must not become the authorization boundary.</div>
+          </div>
+
+          <section class="page-writeup" aria-labelledby="writeup-5">
+            <div class="writeup-copy">
+              <span class="writeup-label">Page explanation</span>
+              <h3 id="writeup-5">Show the model only the tools it is allowed to use.</h3>
+              <p>An application may know about many tools, but one user or task may need only a few of them. In the diagram, safe read-only tools pass through the filter, while <code>restart_production</code> is removed. This makes it less likely that the model will choose the wrong tool. The harness must still check permission again before it runs any tool.</p>
+            </div>
+            <div class="talk-track">
+              <strong>Suggested talk track</strong>
+              <ul>
+                <li>“Tool visibility should work like API permissions.”</li>
+                <li>“Do not show a tool just because the application knows about it.”</li>
+                <li>“Filter tools before the model call, then check permission again before execution.”</li>
+              </ul>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <section class="page" data-title="Remote cache" aria-hidden="true">
+        <div class="page-inner">
+          <div class="visual-page">
+            <div class="page-heading">
+              <span class="page-label">Optional infrastructure</span>
+              <h2>A remote cache stores the directory. It cannot execute a live Python function.</h2>
+              <p class="lead">Caching helps multiple harness replicas share tool metadata. The running process still constructs or locates an executor.</p>
+            </div>
+
+            <div class="visual-stage">
+              <svg class="viz-svg" viewBox="0 0 1260 455" role="img" aria-labelledby="cache-title cache-desc">
+              <title id="cache-title">Source of truth, remote metadata cache, and running harness process</title>
+              <desc id="cache-desc">Serializable definitions and routes can be cached remotely. Live callables and authorization remain in the harness process.</desc>
+              <defs>
+                <marker id="cache-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+                  <path d="M 0 0 L 10 5 L 0 10 z" fill="#00eadb"/>
+                </marker>
+                <marker id="process-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+                  <path d="M 0 0 L 10 5 L 0 10 z" fill="#ffd400"/>
+                </marker>
+              </defs>
+
+              <g transform="translate(178 220)">
+                <circle r="106" fill="#101d34" stroke="#4b8dff" stroke-width="4"/>
+                <circle r="76" fill="none" stroke="#315d9d" stroke-width="2" stroke-dasharray="7 8"/>
+                <circle cx="-30" cy="-15" r="14" fill="#4b8dff"/>
+                <circle cx="28" cy="-15" r="14" fill="#4b8dff"/>
+                <circle cx="0" cy="34" r="14" fill="#4b8dff"/>
+                <path d="M-20 -7 L-7 24 M18 -7 L7 24 M-15 -15 H14" stroke="#9fc0ff" stroke-width="3"/>
+                <text x="0" y="145" text-anchor="middle" class="big-label">SOURCE OF TRUTH</text>
+                <text x="0" y="172" text-anchor="middle" class="small muted">config · plugins · catalog service</text>
+              </g>
+
+              <path d="M303 220 H448" class="flow flow-line" marker-end="url(#cache-arrow)"/>
+              <text x="375" y="196" text-anchor="middle" class="mono tiny" fill="#00eadb">refresh / invalidate</text>
+
+              <g transform="translate(591 218)">
+                <ellipse cx="0" cy="-98" rx="112" ry="36" fill="#291025" stroke="#ff4fd8" stroke-width="4"/>
+                <path d="M-112 -98 V97 C-112 145 112 145 112 97 V-98" fill="#1f101e" stroke="#ff4fd8" stroke-width="4"/>
+                <ellipse cx="0" cy="97" rx="112" ry="36" fill="#291025" stroke="#ff4fd8" stroke-width="4"/>
+                <ellipse cx="0" cy="-98" rx="82" ry="22" fill="none" stroke="#a73791" stroke-width="2"/>
+                <text x="0" y="-38" text-anchor="middle" class="big-label">REMOTE CACHE</text>
+                <text x="0" y="2" text-anchor="middle" class="mono small" fill="#ffd1f4">✓ JSON Schema</text>
+                <text x="0" y="34" text-anchor="middle" class="mono small" fill="#ffd1f4">✓ route metadata</text>
+                <text x="0" y="66" text-anchor="middle" class="mono small" fill="#ffd1f4">✓ source identity</text>
+                <text x="0" y="167" text-anchor="middle" class="mono small" fill="#ff9fe9">✗ live function object</text>
+              </g>
+
+              <path d="M724 220 H885" class="flow flow-line" marker-end="url(#cache-arrow)"/>
+              <text x="790" y="196" text-anchor="middle" class="mono tiny" fill="#00eadb">metadata lookup</text>
+
+              <g transform="translate(1040 220)">
+                <rect x="-150" y="-125" width="300" height="250" rx="28" fill="#181705" stroke="#ffd400" stroke-width="4"/>
+                <text x="0" y="-91" text-anchor="middle" class="mono tiny" fill="#ffd400">CONTROLLED TOOL INVOCATION</text>
+                <path d="M-120 -70 H120" stroke="#756719" stroke-width="2"/>
+
+                <circle cx="-72" cy="-8" r="48" fill="#242006" stroke="#ffd400" stroke-width="3"/>
+                <path d="M-72 -36 L-53 -28 V-11 C-53 4 -61 15 -72 22 C-83 15 -91 4 -91 -11 V-28 Z"
+                      fill="none" stroke="#fff19a" stroke-width="4" stroke-linejoin="round"/>
+                <path d="M-82 -9 L-75 -1 L-61 -18" fill="none" stroke="#fff19a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+                <text x="-72" y="64" text-anchor="middle" class="mono tiny" fill="#ffd400">AUTHORIZE</text>
+                <text x="-72" y="88" text-anchor="middle" class="tiny muted">identity · policy</text>
+
+                <path d="M-18 -8 H17" fill="none" stroke="#ffd400" stroke-width="3" marker-end="url(#process-arrow)"/>
+
+                <circle cx="72" cy="-8" r="48" fill="#242006" stroke="#ffd400" stroke-width="3"/>
+                <rect x="49" y="-32" width="46" height="48" rx="8" fill="none" stroke="#fff19a" stroke-width="4"/>
+                <path d="M65 -21 L84 -8 L65 5 Z" fill="#fff19a"/>
+                <text x="72" y="64" text-anchor="middle" class="mono tiny" fill="#ffd400">DISPATCH / EXECUTE</text>
+                <text x="72" y="88" text-anchor="middle" class="tiny muted">callable · route</text>
+
+                <text x="0" y="154" text-anchor="middle" class="big-label">HARNESS PROCESS</text>
+                <text x="0" y="181" text-anchor="middle" class="small muted">callable · HTTP proxy · workflow route</text>
+              </g>
+              </svg>
+            </div>
+
+            <div class="takeaway-line">The cache answers “what and where?” The harness still answers “may I?” and “how do I run it?”</div>
+          </div>
+
+          <section class="page-writeup" aria-labelledby="writeup-6">
+            <div class="writeup-copy">
+              <span class="writeup-label">Page explanation</span>
+              <h3 id="writeup-6">A shared cache can store tool information, but it cannot run the tool.</h3>
+              <p>Redis, a database, or a catalog service can store tool names, descriptions, schemas, versions, and endpoint details. It cannot store a running Python function. After reading the cached information, each harness still needs code that can call the local function, REST API, or other remote service. The cache must also be refreshed when a tool changes.</p>
+            </div>
+            <div class="talk-track">
+              <strong>Suggested talk track</strong>
+              <ul>
+                <li>“A cache helps when many harness instances need the same tool information.”</li>
+                <li>“Store descriptions and route details in the cache, not live Python functions.”</li>
+                <li>“The harness still checks permissions and makes the real tool call.”</li>
+              </ul>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <section class="page" data-title="Teaching harness" aria-hidden="true">
+        <div class="page-inner">
+          <div class="visual-page">
+            <div class="page-heading">
+              <span class="page-label">The local demo</span>
+              <h2>Our Python registry is a visible routing turntable.</h2>
+              <p class="lead">The explicit implementation lets the audience watch one model-selected name branch into either a local command or a REST call.</p>
+            </div>
+
+            <div class="visual-stage">
+              <svg class="viz-svg" viewBox="0 0 1260 430" role="img" aria-labelledby="demo-title demo-desc">
+              <title id="demo-title">Local demo execution routing</title>
+              <desc id="demo-desc">Tool definitions are sent to Ollama. Its selected name returns to the registry, is resolved, validated, and routed to either the local date command or a REST API.</desc>
+              <defs>
+                <marker id="demo-cyan" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+                  <path d="M 0 0 L 10 5 L 0 10 z" fill="#00eadb"/>
+                </marker>
+                <marker id="demo-yellow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+                  <path d="M 0 0 L 10 5 L 0 10 z" fill="#ffd400"/>
+                </marker>
+              </defs>
+
+              <g transform="translate(126 210)">
+                <circle r="82" fill="#101d34" stroke="#4b8dff" stroke-width="4"/>
+                <text x="0" y="-8" text-anchor="middle" class="big-label">OLLAMA</text>
+                <text x="0" y="24" text-anchor="middle" class="mono small">gemma4:12b</text>
+              </g>
+
+              <path d="M213 180 C300 116 350 116 423 167" class="flow flow-blue flow-line" marker-end="url(#demo-cyan)"/>
+              <text x="315" y="112" text-anchor="middle" class="mono tiny" fill="#4b8dff">tool definitions</text>
+              <path d="M423 246 C341 294 287 294 213 245" class="flow flow-yellow flow-line" marker-end="url(#demo-yellow)"/>
+              <text x="315" y="316" text-anchor="middle" class="mono tiny" fill="#ffd400">selected name + arguments</text>
+
+              <g transform="translate(545 210)">
+                <circle r="105" fill="#092725" stroke="#00eadb" stroke-width="4"/>
+                <circle r="76" fill="none" stroke="#197d75" stroke-width="2" stroke-dasharray="7 8" class="turntable"/>
+                <circle r="33" fill="#0d3935" stroke="#00eadb" stroke-width="3"/>
+                <path d="M0 -30 V-72 M28 15 L63 35 M-28 15 L-63 35" stroke="#00eadb" stroke-width="4" stroke-linecap="round"/>
+                <text x="0" y="142" text-anchor="middle" class="big-label">TOOL REGISTRY</text>
+                <text x="0" y="168" text-anchor="middle" class="mono small">resolve(name)</text>
+              </g>
+
+              <path d="M650 184 C738 140 782 116 858 105" class="flow flow-yellow flow-line" marker-end="url(#demo-yellow)"/>
+              <path d="M650 238 C738 285 782 309 858 320" class="flow flow-green flow-line" marker-end="url(#demo-cyan)"/>
+              <text x="760" y="167" text-anchor="middle" class="mono tiny" fill="#ffd400">get_current_time</text>
+              <text x="760" y="276" text-anchor="middle" class="mono tiny" fill="#45f57e">get_service_details</text>
+
+              <g transform="translate(950 100)">
+                <circle r="72" fill="#242006" stroke="#ffd400" stroke-width="4"/>
+                <circle r="32" fill="none" stroke="#ffd400" stroke-width="4"/>
+                <path d="M0 -22 V2 L18 14" fill="none" stroke="#ffd400" stroke-width="4" stroke-linecap="round"/>
+                <text x="0" y="105" text-anchor="middle" class="label">local date command</text>
+              </g>
+
+              <g transform="translate(950 325)">
+                <circle r="72" fill="#0d2816" stroke="#45f57e" stroke-width="4"/>
+                <path d="M-35 7 C-48 -18 -24 -39 2 -29 C15 -48 50 -27 42 -3 C59 7 50 30 29 30 H-31 C-49 30 -53 9 -35 7Z" fill="none" stroke="#45f57e" stroke-width="4"/>
+                <text x="0" y="105" text-anchor="middle" class="label">REST service API</text>
+              </g>
+
+              <path d="M1024 100 H1138 V325 H1024" fill="none" stroke="#35454f" stroke-width="3"/>
+              <path d="M1138 212 C1186 212 1186 212 1215 212" class="flow flow-line" marker-end="url(#demo-cyan)"/>
+              <text x="1162" y="190" text-anchor="middle" class="mono tiny muted">tool result</text>
+              </svg>
+            </div>
+
+            <pre class="code-strip"><span class="cyan">register</span>(definition + executor)  →  <span class="yellow">resolve</span>(model_selected_name)  →  validate(arguments)  →  executor(arguments)</pre>
+            <div class="source-links" aria-label="Local demo source files">
+              <a href="tool_contract.py">tool_contract.py</a>
+              <a href="demo.py">demo.py</a>
+              <a href="harness.py">harness.py</a>
+              <a href="tools.py">tools.py</a>
+            </div>
+          </div>
+
+          <section class="page-writeup" aria-labelledby="writeup-7">
+            <div class="writeup-copy">
+              <span class="writeup-label">Page explanation</span>
+              <h3 id="writeup-7">The demo shows every step from the model request to the running tool.</h3>
+              <p><code>tools.py</code> contains the two tool implementations and their descriptions. <code>demo.py</code> adds those tools to the registry. <code>harness.py</code> sends the descriptions to Ollama and receives a tool name and arguments. It finds the matching tool, checks the arguments, and runs it. One tool runs the local <code>date</code> command. The other calls a REST API.</p>
+            </div>
+            <div class="talk-track">
+              <strong>Suggested talk track</strong>
+              <ul>
+                <li>“The blue path shows the tool descriptions sent to Ollama.”</li>
+                <li>“The yellow path shows the tool name and arguments returned by Ollama.”</li>
+                <li>“The registry uses that name to run the correct local command or REST call.”</li>
+              </ul>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <section class="page" data-title="Transferable mental model" aria-hidden="true">
+        <div class="page-inner">
+          <div class="visual-page">
+            <div class="page-heading">
+              <span class="page-label">The mental model</span>
+              <h2>In any framework, look for the three mechanisms turning together.</h2>
+            </div>
+
+            <div class="visual-stage">
+              <svg class="viz-svg" viewBox="0 0 1260 455" role="img" aria-labelledby="gear-title gear-desc">
+              <title id="gear-title">Catalog, resolver, and executor mechanisms working together</title>
+              <desc id="gear-desc">The catalog advertises tools, the resolver binds the selected name, and the executor controls the invocation.</desc>
+
+              <g transform="translate(348 220)">
+                <circle r="135" fill="#092725" stroke="#00eadb" stroke-width="5"/>
+                <circle r="104" fill="none" stroke="#00eadb" stroke-width="14" stroke-dasharray="22 13" class="turntable"/>
+                <circle r="52" fill="#0d3935" stroke="#197d75" stroke-width="3"/>
+                <text x="0" y="-9" text-anchor="middle" class="big-label">CATALOG</text>
+                <text x="0" y="24" text-anchor="middle" class="mono small">advertise</text>
+              </g>
+
+              <g transform="translate(640 284)">
+                <circle r="111" fill="#242006" stroke="#ffd400" stroke-width="5"/>
+                <circle r="84" fill="none" stroke="#ffd400" stroke-width="13" stroke-dasharray="19 12" class="turntable"/>
+                <circle r="42" fill="#312a08" stroke="#766819" stroke-width="3"/>
+                <text x="0" y="-8" text-anchor="middle" class="big-label">RESOLVER</text>
+                <text x="0" y="24" text-anchor="middle" class="mono small">bind</text>
+              </g>
+
+              <g transform="translate(907 188)">
+                <circle r="127" fill="#0d2816" stroke="#45f57e" stroke-width="5"/>
+                <circle r="97" fill="none" stroke="#45f57e" stroke-width="14" stroke-dasharray="21 13" class="turntable"/>
+                <circle r="49" fill="#12371e" stroke="#24673a" stroke-width="3"/>
+                <text x="0" y="-9" text-anchor="middle" class="big-label">EXECUTOR</text>
+                <text x="0" y="24" text-anchor="middle" class="mono small">control</text>
+              </g>
+
+              <path d="M190 404 H1065" stroke="#35454f" stroke-width="2"/>
+              <text x="348" y="434" text-anchor="middle" class="small muted">definitions allowed now</text>
+              <text x="640" y="434" text-anchor="middle" class="small muted">identity → route</text>
+              <text x="907" y="434" text-anchor="middle" class="small muted">validate · authorize · invoke</text>
+              </svg>
+            </div>
+
+            <p class="final-statement">All harnesses need these capabilities. Whether they appear as a dictionary, decorator, plugin container, workflow graph, or remote catalog is an implementation choice.</p>
+          </div>
+
+          <section class="page-writeup" aria-labelledby="writeup-8">
+            <div class="writeup-copy">
+              <span class="writeup-label">Page explanation</span>
+              <h3 id="writeup-8">In every framework, look for the catalog, resolver, and executor.</h3>
+              <p>The catalog decides which tools the model can see. The resolver takes the tool name returned by the model and finds the matching registered tool. The executor checks permission and arguments, runs the tool, and returns the result. A framework may hide these parts behind one API, but the same three jobs still need to happen.</p>
+            </div>
+            <div class="talk-track">
+              <strong>Suggested talk track</strong>
+              <ul>
+                <li>“Where does the framework build the list of tools shown to the model?”</li>
+                <li>“How does it turn a returned tool name into the correct function or API?”</li>
+                <li>“Where does it check permissions, handle errors, and return the result?”</li>
+              </ul>
+            </div>
+          </section>
+        </div>
+      </section>
+    </main>
+
+    <footer class="deck-footer">
+      <div class="page-counter"><span id="current-page">01</span> / <span id="total-pages">09</span></div>
+      <nav class="progress" id="progress" aria-label="Presentation pages"></nav>
+      <div class="deck-controls">
+        <button class="icon-button" id="previous-page" type="button" title="Previous page" aria-label="Previous page">←</button>
+        <button class="icon-button" id="next-page" type="button" title="Next page" aria-label="Next page">→</button>
+      </div>
+    </footer>
+  </div>
+
+  <dialog class="code-dialog" id="setup-code-dialog" aria-labelledby="setup-code-title" aria-describedby="setup-code-caption">
+    <div class="code-lens-header">
+      <div class="code-lens-title">
+        <span id="setup-code-phase">Application setup · code lens</span>
+        <strong id="setup-code-title">Implementation</strong>
+        <code id="setup-code-file">tools.py</code>
+      </div>
+      <form method="dialog">
+        <button class="dialog-close" type="submit" value="close" title="Close code lens" aria-label="Close code lens">×</button>
+      </form>
+    </div>
+    <div class="code-lens-body">
+      <div class="code-example-grid single-example" id="setup-code-examples">
+        <section class="code-example-panel">
+          <div class="code-example-heading">
+            <strong>Local command</strong>
+            <code>get_current_time()</code>
+          </div>
+          <pre><code>def get_current_time(arguments):
+    env = os.environ.copy()
+    env["TZ"] = arguments["timezone"]
+    result = subprocess.run(
+        ["date", "+%Y-%m-%d %H:%M:%S %Z"],
+        env=env,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return {"time": result.stdout.strip()}</code></pre>
+        </section>
+      </div>
+    </div>
+    <p class="code-lens-caption" id="setup-code-caption">This is still an ordinary function. The model cannot see or invoke it yet.</p>
+  </dialog>
+
+  <script>
+    (() => {
+      const pages = Array.from(document.querySelectorAll(".page"));
+      const progress = document.getElementById("progress");
+      const previous = document.getElementById("previous-page");
+      const next = document.getElementById("next-page");
+      const current = document.getElementById("current-page");
+      const total = document.getElementById("total-pages");
+      let activeIndex = 0;
+
+      total.textContent = String(pages.length).padStart(2, "0");
+
+      const progressButtons = pages.map((page, index) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = String(index + 1).padStart(2, "0");
+        button.title = page.dataset.title;
+        button.setAttribute("aria-label", `Go to page ${index + 1}: ${page.dataset.title}`);
+        button.addEventListener("click", () => showPage(index));
+        progress.appendChild(button);
+        return button;
+      });
+
+      function showPage(index) {
+        const openDialog = document.querySelector("dialog[open]");
+        if (openDialog && typeof openDialog.close === "function") {
+          openDialog.close();
+        }
+        activeIndex = Math.max(0, Math.min(index, pages.length - 1));
+        pages.forEach((page, pageIndex) => {
+          const isActive = pageIndex === activeIndex;
+          page.classList.toggle("active", isActive);
+          page.setAttribute("aria-hidden", String(!isActive));
+          if (isActive) page.scrollTop = 0;
+          progressButtons[pageIndex].classList.toggle("active", isActive);
+          progressButtons[pageIndex].setAttribute("aria-current", isActive ? "step" : "false");
+        });
+        const activeProgressButton = progressButtons[activeIndex];
+        if (progress.scrollWidth > progress.clientWidth) {
+          progress.scrollTo({
+            left: activeProgressButton.offsetLeft - (progress.clientWidth - activeProgressButton.offsetWidth) / 2,
+            behavior: "smooth",
+          });
+        }
+        current.textContent = String(activeIndex + 1).padStart(2, "0");
+        previous.disabled = activeIndex === 0;
+        next.disabled = activeIndex === pages.length - 1;
+        history.replaceState(null, "", `#page-${activeIndex + 1}`);
+      }
+
+      previous.addEventListener("click", () => showPage(activeIndex - 1));
+      next.addEventListener("click", () => showPage(activeIndex + 1));
+
+      document.addEventListener("keydown", (event) => {
+        if (document.querySelector("dialog[open]")) return;
+        if (event.key === "ArrowRight") {
+          event.preventDefault();
+          showPage(activeIndex + 1);
+        } else if (event.key === "ArrowLeft") {
+          event.preventDefault();
+          showPage(activeIndex - 1);
+        }
+      });
+
+      const setupExamples = {
+        implementation: {
+          title: "Implementation · local and remote",
+          file: "tools.py · ordinary executors",
+          color: "var(--orange)",
+          caption: "Both are ordinary application functions: one runs a local command, while the other adapts validated arguments into a REST call to a remote service. Neither is visible to the model yet.",
+          examples: [
+            {
+              label: "Local command",
+              name: "get_current_time()",
+              code: `def get_current_time(arguments):
+    timezone = arguments["timezone"]
+    env = os.environ.copy()
+    env["TZ"] = timezone
+    result = subprocess.run(
+        ["date", "+%Y-%m-%d %H:%M:%S %Z"],
+        env=env, check=True,
+        capture_output=True, text=True,
+    )
+    return {
+        "current_time": result.stdout.strip()
+    }`,
+            },
+            {
+              label: "Remote REST API",
+              name: "get_service_details()",
+              code: `def get_service_details(
+    arguments, *, base_url
+):
+    service_name = quote(
+        arguments["service_name"], safe=""
+    )
+    response = httpx.get(
+        f"{base_url.rstrip('/')}/services/"
+        f"{service_name}",
+        timeout=5,
+    )
+    response.raise_for_status()
+    return response.json()`,
+            },
+          ],
+        },
+        definition: {
+          title: "Model-facing definitions · local and remote",
+          file: "tools.py · two contracts",
+          color: "var(--blue)",
+          caption: "The model sees the same contract shape for both execution targets: a stable name, a purpose, and an argument schema. It does not see subprocess, HTTP, URLs, or credentials.",
+          examples: [
+            {
+              label: "Local command definition",
+              name: "get_current_time",
+              code: `CURRENT_TIME_DEFINITION = ToolDefinition(
+    name="get_current_time",
+    description=(
+        "Get the current date and time "
+        "in a supported timezone."
+    ),
+    input_schema={
+        "type": "object",
+        "properties": {
+            "timezone": {
+                "type": "string",
+                "enum": [
+                    "UTC",
+                    "America/Chicago",
+                    "America/New_York",
+                ],
+            }
+        },
+        "required": ["timezone"],
+        "additionalProperties": False,
+    },
+)`,
+            },
+            {
+              label: "Remote REST definition",
+              name: "get_service_details",
+              code: `SERVICE_DETAILS_DEFINITION = ToolDefinition(
+    name="get_service_details",
+    description=(
+        "Get ownership, version, and health "
+        "details for an application service."
+    ),
+    input_schema={
+        "type": "object",
+        "properties": {
+            "service_name": {
+                "type": "string",
+                "enum": [
+                    "orders", "payments", "shipping"
+                ],
+            }
+        },
+        "required": ["service_name"],
+        "additionalProperties": False,
+    },
+)`,
+            },
+          ],
+        },
+        binding: {
+          title: "Binding · connect the contract to trusted code",
+          file: "demo.py · RegisteredTool",
+          color: "var(--yellow)",
+          layout: "binding",
+          caption: "The binding pairs one tool definition with its trusted executor. The registry stores that binding by name, exposes its definition, and resolves it when the model requests get_current_time.",
+          examples: [
+            {
+              label: "The binding object",
+              name: "time_tool",
+              code: `time_tool = RegisteredTool(
+    # 1 · Contract the model may see
+    definition=CURRENT_TIME_DEFINITION,
+
+    # 2 · Trusted Python function to call
+    executor=get_current_time,
+
+    # 3 · How the harness classifies it
+    execution_kind="local command",
+
+    # 4 · Concrete destination for audit/UI
+    target=(
+        "date +%Y-%m-%d %H:%M:%S %Z"
+    ),
+)
+
+# Nothing has run yet.
+# time_tool now holds both sides:
+# model contract ↔ execution route`,
+            },
+            {
+              label: "Binding in the tool-call loop",
+              name: "definition out · tool request back",
+              conceptFlows: [
+                {
+                  label: "Before the model call",
+                  nodes: [
+                    {
+                      label: "Tool Registry",
+                      detail: "enumerate bindings",
+                      registry: true,
+                      arrow: "read",
+                    },
+                    {
+                      label: "Registered binding",
+                      detail: "definition only",
+                      binding: true,
+                      arrow: "advertise",
+                    },
+                    {
+                      label: "Model",
+                      detail: "name + description + schema",
+                    },
+                  ],
+                },
+                {
+                  label: "After the model response",
+                  nodes: [
+                    {
+                      label: "Model tool request",
+                      detail: "name + arguments",
+                      arrow: "lookup",
+                    },
+                    {
+                      label: "Tool Registry",
+                      detail: "resolve(name)",
+                      registry: true,
+                      arrow: "select",
+                    },
+                    {
+                      label: "Registered binding",
+                      detail: "definition + executor",
+                      binding: true,
+                      arrow: "invoke",
+                    },
+                    {
+                      label: "Trusted executor",
+                      detail: "get_current_time(...)",
+                    },
+                  ],
+                },
+              ],
+              takeaway: "The registry finds the tool by name; the selected binding connects its advertised definition to its trusted executor.",
+            },
+          ],
+        },
+        registration: {
+          title: "Harness registration · local and remote",
+          file: "demo.py · one registry",
+          color: "var(--green)",
+          caption: "Both completed bindings enter the same registry. Registration treats local commands and remote APIs alike: each tool is stored under its definition name for later discovery and dispatch.",
+          examples: [
+            {
+              label: "Local command registration",
+              name: "get_current_time",
+              code: `registry = ToolRegistry()
+
+# Store the completed local binding under
+# its definition name: get_current_time.
+registry.register(time_tool)
+
+# A later lookup returns that same binding.
+registered_time_tool = registry.resolve(
+    "get_current_time"
+)
+
+# registered_time_tool contains:
+# definition + local command executor`,
+            },
+            {
+              label: "Remote REST registration",
+              name: "get_service_details",
+              code: `# Add the completed remote binding to the
+# same registry used by the local tool.
+registry.register(service_tool)
+
+# A later lookup returns that same binding.
+registered_service_tool = registry.resolve(
+    "get_service_details"
+)
+
+# registered_service_tool contains:
+# definition + REST API executor
+
+# Discovery now returns both definitions.
+tools_for_model = (
+    registry.definitions_for_model()
+)`,
+            },
+          ],
+        },
+      };
+      const runtimeExamples = {
+        discovery: {
+          title: "Discover and filter",
+          file: "harness.py",
+          color: "var(--cyan)",
+          caption: "The demo reads all local registrations. A larger harness would apply agent, user, tenant, and policy filters here.",
+          code: `# Candidate tools already exist in the registry.
+# This read produces the effective model catalog.
+tools_for_model = (
+    self.registry.definitions_for_model()
+)
+
+# Production variation:
+# tools_for_model = registry.definitions_for_model(
+#     agent=agent,
+#     principal=current_user,
+#     policy=tool_policy,
+# )`,
+        },
+        advertise: {
+          title: "Advertise definitions",
+          file: "harness.py",
+          color: "var(--blue)",
+          caption: "Only model-facing definitions enter the Ollama request. Python executors and credentials remain inside the harness.",
+          code: `request = self.ollama.build_request(
+    messages=messages,
+    tools=tools_for_model,
+)
+
+# Ollama receives:
+{
+    "model": "gemma4:12b",
+    "messages": messages,
+    "tools": tools_for_model,
+    "stream": False,
+}`,
+        },
+        selection: {
+          title: "Parse the model selection",
+          file: "harness.py",
+          color: "var(--magenta)",
+          caption: "The model returns a requested tool name and structured arguments. It does not invoke the implementation directly.",
+          code: `message = response["message"]
+tool_requests = _parse_tool_requests(message)
+
+# Parsed from message["tool_calls"]:
+ToolRequest(
+    name="get_current_time",
+    arguments={
+        "timezone": "America/Chicago"
+    },
+)`,
+        },
+        resolution: {
+          title: "Resolve and validate",
+          file: "harness.py",
+          color: "var(--yellow)",
+          caption: "The harness maps the symbolic name back to the trusted binding and validates the proposed arguments against its schema.",
+          code: `tool = self.registry.resolve(
+    request.name
+)
+
+validate(
+    instance=request.arguments,
+    schema=tool.definition.input_schema,
+)
+
+# tool now contains the harness-only executor,
+# execution kind, and target.`,
+        },
+        execution: {
+          title: "Execute the binding",
+          file: "harness.py",
+          color: "var(--orange)",
+          caption: "This is the point where trusted application code runs. The harness, not the model, performs the invocation.",
+          code: `result = tool.executor(
+    request.arguments
+)
+
+# The same call shape can route to:
+# - get_current_time(...)       local command
+# - get_service_details(...)    REST adapter
+# - an MCP client operation     remote MCP tool`,
+        },
+        observation: {
+          title: "Add the observation",
+          file: "harness.py",
+          color: "var(--green)",
+          caption: "The normalized result becomes a tool-role message. It is sent back on the next model iteration as evidence for continued reasoning.",
+          code: `observation = {
+    "role": "tool",
+    "tool_name": request_from_model.name,
+    "content": json.dumps(
+        result,
+        sort_keys=True,
+    ),
+}
+messages.append(observation)`,
+        },
+      };
+      const setupHotspots = Array.from(document.querySelectorAll(".setup-hotspot"));
+      const runtimeHotspots = Array.from(document.querySelectorAll(".runtime-hotspot"));
+      const setupCodeDialog = document.getElementById("setup-code-dialog");
+      const setupCodePhase = document.getElementById("setup-code-phase");
+      const setupCodeTitle = document.getElementById("setup-code-title");
+      const setupCodeFile = document.getElementById("setup-code-file");
+      const setupCodeExamples = document.getElementById("setup-code-examples");
+      const setupCodeCaption = document.getElementById("setup-code-caption");
+
+      const pythonKeywords = new Set([
+        "and", "as", "assert", "async", "await", "class", "def", "del",
+        "False", "from", "global", "import", "in", "is", "lambda", "None",
+        "nonlocal", "not", "or", "pass", "True", "with", "yield",
+      ]);
+      const pythonControlKeywords = new Set([
+        "break", "continue", "elif", "else", "except", "finally", "for",
+        "if", "raise", "return", "try", "while",
+      ]);
+      const knownPythonFunctions = new Set([
+        "get_current_time", "get_service_details", "partial", "quote",
+        "resolve", "register", "validate",
+      ]);
+
+      function appendVsCodeToken(parent, value, tokenType) {
+        const token = document.createElement("span");
+        token.className = `vscode-token ${tokenType}`;
+        token.textContent = value;
+        parent.appendChild(token);
+      }
+
+      function renderPythonLikeVsCode(parent, source) {
+        const tokenPattern = /(#.*$)|((?:[fFrRbBuU]{0,2})(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'))|(\b\d+(?:\.\d+)?\b)|([A-Za-z_][A-Za-z0-9_]*)|([=!<>+\-*\/%]+)/gm;
+        let cursor = 0;
+        let match;
+
+        while ((match = tokenPattern.exec(source)) !== null) {
+          if (match.index > cursor) {
+            parent.append(document.createTextNode(source.slice(cursor, match.index)));
+          }
+
+          const value = match[0];
+          if (match[1]) {
+            appendVsCodeToken(parent, value, "comment");
+          } else if (match[2]) {
+            appendVsCodeToken(parent, value, "string");
+          } else if (match[3]) {
+            appendVsCodeToken(parent, value, "number");
+          } else if (match[4]) {
+            const followingSource = source.slice(tokenPattern.lastIndex);
+            let tokenType = "variable";
+            if (pythonControlKeywords.has(value)) {
+              tokenType = "control";
+            } else if (pythonKeywords.has(value)) {
+              tokenType = "keyword";
+            } else if (/^[A-Z][A-Z0-9_]*$/.test(value)) {
+              tokenType = "constant";
+            } else if (/^[A-Z][A-Za-z0-9_]*$/.test(value)) {
+              tokenType = "class-name";
+            } else if (knownPythonFunctions.has(value) || /^\s*\(/.test(followingSource)) {
+              tokenType = "function";
+            }
+            appendVsCodeToken(parent, value, tokenType);
+          } else {
+            appendVsCodeToken(parent, value, "operator");
+          }
+          cursor = tokenPattern.lastIndex;
+        }
+
+        if (cursor < source.length) {
+          parent.append(document.createTextNode(source.slice(cursor)));
+        }
+      }
+
+      function openCodeExample(example, phase) {
+        if (!example) return;
+        setupCodeDialog.style.setProperty("--lens-color", example.color);
+        setupCodePhase.textContent = phase;
+        setupCodeTitle.textContent = example.title;
+        setupCodeFile.textContent = example.file;
+        const examples = example.examples || [
+          {
+            label: example.title,
+            name: example.file,
+            code: example.code,
+          },
+        ];
+        setupCodeExamples.classList.toggle("single-example", examples.length === 1);
+        setupCodeExamples.classList.toggle("binding-layout", example.layout === "binding");
+        setupCodeExamples.replaceChildren(...examples.map((codeExample) => {
+          const panel = document.createElement("section");
+          panel.className = "code-example-panel";
+
+          const heading = document.createElement("div");
+          heading.className = "code-example-heading";
+
+          const label = document.createElement("strong");
+          label.textContent = codeExample.label;
+          const name = document.createElement("code");
+          name.textContent = codeExample.name;
+          heading.append(label, name);
+
+          if (codeExample.conceptFlows) {
+            const concept = document.createElement("div");
+            concept.className = "binding-concept";
+
+            codeExample.conceptFlows.forEach((conceptFlow) => {
+              const route = document.createElement("section");
+              route.className = "binding-concept-route";
+              const routeLabel = document.createElement("strong");
+              routeLabel.className = "binding-concept-label";
+              routeLabel.textContent = conceptFlow.label;
+              const line = document.createElement("div");
+              line.className = "binding-concept-line";
+              line.classList.toggle("is-dense", conceptFlow.nodes.length > 3);
+
+              conceptFlow.nodes.forEach((conceptNode, index) => {
+                const node = document.createElement("div");
+                node.className = "binding-concept-node";
+                node.classList.toggle("is-binding", conceptNode.binding === true);
+                node.classList.toggle("is-registry", conceptNode.registry === true);
+                const nodeLabel = document.createElement("strong");
+                nodeLabel.textContent = conceptNode.label;
+                const detail = document.createElement("span");
+                detail.textContent = conceptNode.detail;
+                node.append(nodeLabel, detail);
+                line.appendChild(node);
+
+                if (index < conceptFlow.nodes.length - 1) {
+                  const connector = document.createElement("div");
+                  connector.className = "binding-concept-connector";
+                  const connectorLabel = document.createElement("small");
+                  connectorLabel.textContent = conceptNode.arrow;
+                  const arrow = document.createElement("span");
+                  arrow.textContent = "→";
+                  connector.append(connectorLabel, arrow);
+                  line.appendChild(connector);
+                }
+              });
+              route.append(routeLabel, line);
+              concept.appendChild(route);
+            });
+
+            const takeaway = document.createElement("p");
+            takeaway.className = "binding-concept-takeaway";
+            const takeawayLead = document.createElement("strong");
+            takeawayLead.textContent = "Key distinction: ";
+            takeaway.append(takeawayLead, codeExample.takeaway);
+            concept.appendChild(takeaway);
+            panel.append(heading, concept);
+          } else {
+            const pre = document.createElement("pre");
+            const code = document.createElement("code");
+            renderPythonLikeVsCode(code, codeExample.code);
+            pre.appendChild(code);
+            panel.append(heading, pre);
+          }
+          return panel;
+        }));
+        setupCodeCaption.textContent = example.caption;
+        if (typeof setupCodeDialog.showModal === "function") {
+          setupCodeDialog.showModal();
+        } else {
+          setupCodeDialog.setAttribute("open", "");
+        }
+      }
+
+      setupHotspots.forEach((hotspot) => {
+        hotspot.addEventListener("click", () => {
+          openCodeExample(
+            setupExamples[hotspot.dataset.setupStep],
+            "Application setup · code lens",
+          );
+        });
+      });
+
+      runtimeHotspots.forEach((hotspot) => {
+        hotspot.addEventListener("click", () => {
+          openCodeExample(
+            runtimeExamples[hotspot.dataset.runtimeStep],
+            "Runtime journey · code lens",
+          );
+        });
+      });
+
+      const requestedPage = Number(location.hash.replace("#page-", ""));
+      showPage(Number.isInteger(requestedPage) && requestedPage > 0 ? requestedPage - 1 : 0);
+    })();
+  </script>
+</body>
+</html>

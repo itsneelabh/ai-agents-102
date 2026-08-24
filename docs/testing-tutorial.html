@@ -1,0 +1,663 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Testing The Agent Tool Calling Demo</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #090d13;
+      --panel: #111722;
+      --panel-2: #151d2b;
+      --ink: #edf3ff;
+      --muted: #9aa7bd;
+      --line: #263244;
+      --blue: #58a6ff;
+      --green: #4ade80;
+      --orange: #f59e0b;
+      --pink: #f472b6;
+      --violet: #a78bfa;
+      --cyan: #22d3ee;
+      --red: #fb7185;
+      --shadow: 0 18px 60px rgba(0, 0, 0, 0.35);
+      --radius: 8px;
+      --max: 1180px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      background: #090d13;
+      color: var(--ink);
+      font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      letter-spacing: 0;
+    }
+
+    a { color: var(--blue); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    code, pre {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    }
+
+    .shell {
+      max-width: var(--max);
+      margin: 0 auto;
+      padding: 0 22px;
+    }
+
+    header {
+      padding: 38px 0 26px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--cyan);
+      border: 1px solid rgba(34, 211, 238, 0.38);
+      background: rgba(34, 211, 238, 0.07);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    h1 {
+      margin: 18px 0 12px;
+      max-width: 930px;
+      font-size: clamp(30px, 5vw, 58px);
+      line-height: 1.02;
+      letter-spacing: 0;
+    }
+
+    .subtitle {
+      max-width: 840px;
+      margin: 0;
+      color: var(--muted);
+      font-size: 18px;
+    }
+
+    nav {
+      margin-top: 24px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    nav a {
+      border: 1px solid var(--line);
+      background: rgba(17, 23, 34, 0.72);
+      color: var(--ink);
+      padding: 7px 11px;
+      border-radius: 999px;
+      font-size: 13px;
+    }
+
+    section {
+      padding: 34px 0;
+      border-bottom: 1px solid var(--line);
+    }
+
+    h2 {
+      margin: 0 0 8px;
+      font-size: clamp(22px, 3vw, 34px);
+      line-height: 1.14;
+      letter-spacing: 0;
+    }
+
+    h3 {
+      margin: 0 0 8px;
+      font-size: 17px;
+      letter-spacing: 0;
+    }
+
+    p { margin: 0 0 14px; }
+
+    .lede {
+      max-width: 840px;
+      color: var(--muted);
+      font-size: 16px;
+    }
+
+    .grid {
+      display: grid;
+      gap: 14px;
+    }
+
+    .grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .grid.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+    @media (max-width: 900px) {
+      .grid.two,
+      .grid.three,
+      .grid.four { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: linear-gradient(180deg, rgba(21, 29, 43, 0.95), rgba(14, 20, 31, 0.95));
+      box-shadow: var(--shadow);
+      padding: 18px;
+    }
+
+    .card p:last-child { margin-bottom: 0; }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      min-height: 24px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid currentColor;
+      background: rgba(255, 255, 255, 0.035);
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .blue { color: var(--blue); }
+    .green { color: var(--green); }
+    .orange { color: var(--orange); }
+    .pink { color: var(--pink); }
+    .violet { color: var(--violet); }
+    .cyan { color: var(--cyan); }
+    .red { color: var(--red); }
+
+    .callout {
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      border-left: 4px solid var(--orange);
+      background: rgba(245, 158, 11, 0.08);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      color: #ffe7b0;
+    }
+
+    .success {
+      border-color: rgba(74, 222, 128, 0.45);
+      border-left-color: var(--green);
+      background: rgba(74, 222, 128, 0.08);
+      color: #c7f9d7;
+    }
+
+    .command {
+      position: relative;
+      margin: 10px 0 16px;
+      border: 1px solid #334158;
+      border-radius: var(--radius);
+      background: #070b11;
+      overflow: hidden;
+    }
+
+    .command .label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 34px;
+      padding: 7px 10px;
+      border-bottom: 1px solid #263244;
+      color: var(--muted);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .copy {
+      appearance: none;
+      border: 1px solid #35455e;
+      border-radius: 6px;
+      background: #111927;
+      color: var(--ink);
+      padding: 4px 8px;
+      font: inherit;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .copy:hover { border-color: var(--blue); }
+
+    pre {
+      margin: 0;
+      padding: 13px 14px 15px;
+      overflow: auto;
+      color: #d7e5ff;
+      font-size: 13px;
+      line-height: 1.55;
+    }
+
+    .topology {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 16px;
+      margin-top: 18px;
+      align-items: stretch;
+    }
+
+    @media (max-width: 980px) {
+      .topology { grid-template-columns: 1fr; }
+    }
+
+    .lane {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: rgba(17, 23, 34, 0.76);
+      padding: 14px;
+      min-height: 190px;
+    }
+
+    .node {
+      border: 1px solid #35455e;
+      border-radius: 8px;
+      background: #0d1320;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+
+    .node strong { display: block; font-size: 14px; }
+    .node small { display: block; color: var(--muted); margin-top: 3px; }
+
+    .arrow {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin: 8px 0;
+    }
+
+    .arrow:before,
+    .arrow:after {
+      content: "";
+      height: 1px;
+      flex: 1;
+      background: var(--line);
+    }
+
+    .arrow span { padding: 0 9px; }
+
+    .loop {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 18px;
+    }
+
+    @media (max-width: 900px) {
+      .loop { grid-template-columns: 1fr; }
+    }
+
+    .loop-step {
+      position: relative;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: #101827;
+      padding: 16px;
+      min-height: 150px;
+    }
+
+    .loop-step:after {
+      content: ">";
+      position: absolute;
+      right: -13px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--muted);
+      font-weight: 800;
+    }
+
+    .loop-step:last-child:after { content: ""; }
+
+    @media (max-width: 900px) {
+      .loop-step:after {
+        content: "v";
+        right: 18px;
+        top: auto;
+        bottom: -18px;
+      }
+      .loop-step:last-child:after { content: ""; }
+    }
+
+    .loop-step .num {
+      width: 30px;
+      height: 30px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      background: rgba(88, 166, 255, 0.14);
+      border: 1px solid rgba(88, 166, 255, 0.42);
+      color: var(--blue);
+      font-weight: 800;
+      margin-bottom: 10px;
+    }
+
+    .timeline {
+      margin-top: 16px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      overflow: hidden;
+      background: #0b1018;
+    }
+
+    .timeline-row {
+      display: grid;
+      grid-template-columns: 230px 1fr;
+      min-height: 54px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .timeline-row:last-child { border-bottom: none; }
+
+    @media (max-width: 760px) {
+      .timeline-row { grid-template-columns: 1fr; }
+    }
+
+    .timeline-label {
+      padding: 12px;
+      background: rgba(255, 255, 255, 0.03);
+      border-right: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    @media (max-width: 760px) {
+      .timeline-label { border-right: none; border-bottom: 1px solid var(--line); }
+    }
+
+    .track {
+      position: relative;
+      min-height: 54px;
+      padding: 12px;
+      background:
+        linear-gradient(90deg, transparent 0, transparent 24%, rgba(255,255,255,.045) 25%, transparent 26%),
+        linear-gradient(90deg, transparent 0, transparent 49%, rgba(255,255,255,.045) 50%, transparent 51%),
+        linear-gradient(90deg, transparent 0, transparent 74%, rgba(255,255,255,.045) 75%, transparent 76%);
+    }
+
+    .bar {
+      position: absolute;
+      top: 17px;
+      height: 20px;
+      border-radius: 999px;
+      padding: 2px 8px;
+      color: #071018;
+      font-weight: 800;
+      font-size: 11px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .checklist {
+      list-style: none;
+      margin: 14px 0 0;
+      padding: 0;
+    }
+
+    .checklist li {
+      position: relative;
+      margin: 9px 0;
+      padding-left: 28px;
+      color: #d8e5f8;
+    }
+
+    .checklist li:before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 5px;
+      width: 15px;
+      height: 15px;
+      border-radius: 4px;
+      border: 1px solid rgba(74, 222, 128, 0.65);
+      background: rgba(74, 222, 128, 0.13);
+    }
+
+    .checklist li:after {
+      content: "";
+      position: absolute;
+      left: 4px;
+      top: 8px;
+      width: 7px;
+      height: 4px;
+      border-left: 2px solid var(--green);
+      border-bottom: 2px solid var(--green);
+      transform: rotate(-45deg);
+    }
+
+    .table-wrap {
+      margin-top: 16px;
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 820px;
+      background: #0d1320;
+    }
+
+    th, td {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      background: #131b29;
+      color: #cbd7ea;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    td { color: #dce8f8; }
+    td code { color: #9bd5ff; }
+
+    footer {
+      padding: 30px 0 44px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="shell">
+      <span class="eyebrow">Testing guide</span>
+      <h1>Run and Test the Live Agent Tool Calling Lab</h1>
+      <p class="subtitle">
+        A presentation-ready walkthrough for the long-running kind deployment: use the browser console, compare an
+        internal Python function with a REST API, run local <code>gemma4:12b</code>, and prove each step in OpenTelemetry.
+      </p>
+      <nav aria-label="Tutorial sections">
+        <a href="#map">System Map</a>
+        <a href="#prereqs">Prerequisites</a>
+        <a href="#deploy">Deploy</a>
+        <a href="#quick">Console Test</a>
+        <a href="#ollama">Ollama Test</a>
+        <a href="#trace">Telemetry Review</a>
+        <a href="#troubleshooting">Troubleshooting</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section id="map">
+      <div class="shell">
+        <h2>What You Are Testing</h2>
+        <p class="lede">The model proposes structured calls. The harness validates and executes them. OpenTelemetry proves which work stayed in process and which work crossed HTTP into another Pod.</p>
+        <div class="topology" aria-label="Live Kubernetes topology infographic">
+          <div class="lane">
+            <span class="tag blue">Browser</span>
+            <div class="node" style="margin-top:12px"><strong>Live console</strong><small>Starts runs and consumes replayable Server-Sent Events.</small></div>
+            <div class="arrow"><span>HTTP</span></div>
+            <div class="node"><strong>tool-calling-agent</strong><small>Long-running FastAPI Deployment in <code>agent-demo</code>.</small></div>
+          </div>
+          <div class="lane">
+            <span class="tag green">Tool boundaries</span>
+            <div class="node" style="margin-top:12px"><strong>catalog_lookup</strong><small>Python function in the agent process.</small></div>
+            <div class="arrow"><span>HTTP + traceparent</span></div>
+            <div class="node"><strong>shipping-api</strong><small>Separate FastAPI Deployment and server span.</small></div>
+          </div>
+          <div class="lane">
+            <span class="tag violet">Runtime and telemetry</span>
+            <div class="node" style="margin-top:12px"><strong>Ollama gemma4:12b</strong><small>Host model reached from the Pod network.</small></div>
+            <div class="arrow"><span>OTLP</span></div>
+            <div class="node"><strong>Collector</strong><small>Routes traces to Jaeger, logs to Loki, and metrics to Prometheus format.</small></div>
+          </div>
+        </div>
+        <div class="loop" aria-label="ReAct loop infographic">
+          <div class="loop-step"><div class="num">1</div><h3>Reason</h3><p>The harness sends messages and tool schemas to the model.</p></div>
+          <div class="loop-step"><div class="num">2</div><h3>Act</h3><p>The model proposes; the harness validates and dispatches.</p></div>
+          <div class="loop-step"><div class="num">3</div><h3>Observe</h3><p>The tool result becomes model-visible message state.</p></div>
+          <div class="loop-step"><div class="num">4</div><h3>Decide</h3><p>The harness continues or returns the final answer.</p></div>
+        </div>
+        <div class="callout">MCP is intentionally excluded from this first scenario. Establish the REST integration and schema-coupling problem before introducing MCP discovery and reuse.</div>
+      </div>
+    </section>
+
+    <section id="prereqs">
+      <div class="shell">
+        <h2>Prerequisites And Preflight</h2>
+        <p class="lede">Run the preflight before mutating the cluster. Live mode validates the real model and the Pod-to-host route.</p>
+        <div class="grid two">
+          <div class="card"><span class="tag cyan">Cluster</span><ul class="checklist"><li>Context is <code>kind-mcp-demo</code>.</li><li>ingress-nginx and shared <code>travel-demo</code> observability services are ready.</li><li>The <code>agent-demo</code> namespace is available.</li></ul></div>
+          <div class="card"><span class="tag violet">Ollama</span><ul class="checklist"><li>Ollama listens on host port <code>11434</code>.</li><li><code>gemma4:12b</code> is installed.</li><li>The model returns provider-native structured tool calls.</li></ul></div>
+        </div>
+        <div class="command"><div class="label"><span>Baseline preflight</span><button class="copy" data-copy="PYTHONPATH=src python3 -m tool_calling_demo preflight">Copy</button></div><pre><code>PYTHONPATH=src python3 -m tool_calling_demo preflight</code></pre></div>
+        <div class="command"><div class="label"><span>Ollama preflight</span><button class="copy" data-copy="PYTHONPATH=src python3 -m tool_calling_demo preflight --live">Copy</button></div><pre><code>PYTHONPATH=src python3 -m tool_calling_demo preflight --live</code></pre></div>
+        <div class="callout success">Expected: every required check passes, including <code>gemma4:12b</code>, Pod-network connectivity, and one real structured tool call.</div>
+      </div>
+    </section>
+
+    <section id="deploy">
+      <div class="shell">
+        <h2>1. Build And Deploy</h2>
+        <p class="lede">One image runs the agent console and the separate shipping API. Both are long-running Deployments; requests do not create Pods.</p>
+        <div class="command"><div class="label"><span>Build and load image</span><button class="copy" data-copy="docker build -t tool-calling-demo:local .&#10;kind load docker-image tool-calling-demo:local --name mcp-demo">Copy</button></div><pre><code>docker build -t tool-calling-demo:local .
+kind load docker-image tool-calling-demo:local --name mcp-demo</code></pre></div>
+        <div class="command"><div class="label"><span>Apply and wait</span><button class="copy" data-copy="kubectl --context kind-mcp-demo apply -k k8s/base&#10;kubectl --context kind-mcp-demo rollout status deployment/tool-calling-agent -n agent-demo&#10;kubectl --context kind-mcp-demo rollout status deployment/shipping-api -n agent-demo">Copy</button></div><pre><code>kubectl --context kind-mcp-demo apply -k k8s/base
+kubectl --context kind-mcp-demo rollout status deployment/tool-calling-agent -n agent-demo
+kubectl --context kind-mcp-demo rollout status deployment/shipping-api -n agent-demo</code></pre></div>
+        <div class="command"><div class="label"><span>Check workloads</span><button class="copy" data-copy="kubectl --context kind-mcp-demo get pods,svc,ingress -n agent-demo">Copy</button></div><pre><code>kubectl --context kind-mcp-demo get pods,svc,ingress -n agent-demo</code></pre></div>
+      </div>
+    </section>
+
+    <section id="quick">
+      <div class="shell">
+        <h2>2. Test The Live Console In Mock Mode</h2>
+        <p class="lede">Open <a href="http://tool-calling.localtest.me">tool-calling.localtest.me</a>. Mock mode gives a deterministic rehearsal while still calling the real shipping service and telemetry backends.</p>
+        <div class="grid three">
+          <div class="card"><span class="tag blue">Start</span><h3>Run scenario</h3><p>Keep <strong>Mock</strong> selected and submit the default Austin shipping question.</p></div>
+          <div class="card"><span class="tag green">Inspect</span><h3>Select events</h3><p>Click proposal, validation, execution, and observation rows to inspect JSON payloads and span IDs.</p></div>
+          <div class="card"><span class="tag orange">Correlate</span><h3>Open Jaeger</h3><p>Use the run's direct link. It opens the exact trace rather than a service search.</p></div>
+        </div>
+        <div class="callout success">Expected: status <code>completed</code>, 3 iterations, 2 tool calls, 27 SSE events, and a final shipping answer.</div>
+        <div class="table-wrap"><table><thead><tr><th>Console event</th><th>What it proves</th><th>Trace landmark</th></tr></thead><tbody>
+          <tr><td>Model proposed <code>catalog_lookup</code></td><td>The LLM selected a name and arguments; it did not run Python.</td><td><code>llm.reason</code> event</td></tr>
+          <tr><td>Harness invoked internal function</td><td>Registry lookup, schema validation, and dispatch are harness responsibilities.</td><td><code>tool.dispatch</code> then <code>tool.internal catalog_lookup</code></td></tr>
+          <tr><td>Model proposed <code>shipping_quote</code></td><td>The same proposal format can map to a different executor type.</td><td>Second <code>llm.reason</code></td></tr>
+          <tr><td>Harness invoked REST API</td><td>W3C context crosses an actual Kubernetes service boundary.</td><td>HTTP client and shipping server spans</td></tr>
+          <tr><td>HTTP request sent</td><td>The event shows the REST URL, method, trace header, and JSON body sent by the adapter.</td><td><code>api.request</code> on the HTTP client span</td></tr>
+          <tr><td>HTTP response received</td><td>The event shows status, content type, and response body before it becomes an observation.</td><td><code>api.response</code> on the HTTP client span</td></tr>
+          <tr><td>Observation appended</td><td>The tool result becomes input to the next model turn.</td><td><code>react.observe</code></td></tr>
+        </tbody></table></div>
+      </div>
+    </section>
+
+    <section id="ollama">
+      <div class="shell">
+        <h2>3. Repeat With gemma4:12b</h2>
+        <p class="lede">Select <strong>Ollama</strong> and run the same question. The harness and tools are unchanged; only the model provider changes.</p>
+        <div class="timeline" aria-label="Observed Ollama run timeline infographic">
+          <div class="timeline-row"><div class="timeline-label">Iteration 1</div><div class="track"><div class="bar" style="left:3%;width:46%;background:var(--violet)">gemma4 proposes catalog_lookup</div><div class="bar" style="left:52%;width:18%;background:var(--green)">Python</div></div></div>
+          <div class="timeline-row"><div class="timeline-label">Iteration 2</div><div class="track"><div class="bar" style="left:8%;width:38%;background:var(--violet)">gemma4 proposes shipping_quote</div><div class="bar" style="left:49%;width:28%;background:var(--orange)">REST API</div></div></div>
+          <div class="timeline-row"><div class="timeline-label">Iteration 3</div><div class="track"><div class="bar" style="left:16%;width:56%;background:var(--blue)">gemma4 returns final answer</div></div></div>
+        </div>
+        <div class="callout success">Verified locally: <code>gemma4:12b</code> completed in 3 iterations with 2 structured tool calls. Model latency is visible independently for all three <code>llm.reason</code> spans.</div>
+      </div>
+    </section>
+
+    <section id="trace">
+      <div class="shell">
+        <h2>4. Verify Traces, Logs, And Metrics</h2>
+        <p class="lede">A successful answer is not enough. The run passes when the telemetry reconstructs model selection, harness control, tool boundaries, and state transitions.</p>
+        <div class="grid two">
+          <div class="card"><span class="tag blue">Jaeger</span><h3>Trace tree</h3><p>The normal run has 18 spans across <code>tool-calling-agent</code> and <code>shipping-api</code>. Expand <code>agent.run</code> and compare all three iterations.</p></div>
+          <div class="card"><span class="tag cyan">Correlation</span><h3>One trace ID</h3><p>The run inspector, SSE payloads, agent logs, shipping logs, and Jaeger all use the same 32-character trace ID.</p></div>
+        </div>
+        <div class="command"><div class="label"><span>Pod logs</span><button class="copy" data-copy="kubectl --context kind-mcp-demo logs -n agent-demo deployment/tool-calling-agent --tail=100&#10;kubectl --context kind-mcp-demo logs -n agent-demo deployment/shipping-api --tail=100">Copy</button></div><pre><code>kubectl --context kind-mcp-demo logs -n agent-demo deployment/tool-calling-agent --tail=100
+kubectl --context kind-mcp-demo logs -n agent-demo deployment/shipping-api --tail=100</code></pre></div>
+        <div class="command"><div class="label"><span>Loki LogQL</span><button class="copy" data-copy='{service_name=~"tool-calling-agent|shipping-api"} | trace_id = "TRACE_ID"'>Copy</button></div><pre><code>{service_name=~"tool-calling-agent|shipping-api"} | trace_id = "TRACE_ID"</code></pre></div>
+        <div class="command"><div class="label"><span>Collector metrics</span><button class="copy" data-copy="kubectl --context kind-mcp-demo port-forward -n agent-demo svc/otel-collector 18889:8889&#10;curl -s http://127.0.0.1:18889/metrics | rg 'agent_runs|agent_tool_calls|agent_llm_duration|shipping_quotes'">Copy</button></div><pre><code>kubectl --context kind-mcp-demo port-forward -n agent-demo svc/otel-collector 18889:8889
+curl -s http://127.0.0.1:18889/metrics \
+  | rg 'agent_runs|agent_tool_calls|agent_llm_duration|shipping_quotes'</code></pre></div>
+        <div class="table-wrap"><table><thead><tr><th>Boundary</th><th>Jaeger parent chain</th><th>Interpretation</th></tr></thead><tbody>
+          <tr><td>Internal</td><td><code>tool.dispatch -> tool.internal catalog_lookup</code></td><td>The work stays in the agent process. There is no remote server span.</td></tr>
+          <tr><td>REST</td><td><code>tool.dispatch -> tool.api -> HTTP POST -> POST /v1/shipping/quote</code></td><td>The final server span belongs to <code>shipping-api</code> and carries propagated context.</td></tr>
+          <tr><td>LLM</td><td><code>react.iteration -> llm.reason</code></td><td>The model returns a proposal or final answer; dispatch is a separate sibling step.</td></tr>
+        </tbody></table></div>
+      </div>
+    </section>
+
+    <section id="talk-track">
+      <div class="shell"><h2>5. Suggested Demo Narrative</h2><div class="grid four">
+        <div class="card"><span class="tag blue">Step 1</span><h3>Show the registry</h3><p>Both tools look like schemas to the model, but executors have different boundaries.</p></div>
+        <div class="card"><span class="tag violet">Step 2</span><h3>Show proposal</h3><p>The structured LLM response contains a name and arguments, not executed code.</p></div>
+        <div class="card"><span class="tag green">Step 3</span><h3>Show dispatch</h3><p>The harness validates, resolves, invokes, and appends the observation.</p></div>
+        <div class="card"><span class="tag orange">Step 4</span><h3>Motivate MCP</h3><p>Ask who owns duplicated schemas and adapters when many agent clients reuse the REST capability.</p></div>
+      </div></div>
+    </section>
+
+    <section id="troubleshooting">
+      <div class="shell"><h2>Troubleshooting</h2><div class="table-wrap"><table><thead><tr><th>Symptom</th><th>Likely cause</th><th>Fix</th></tr></thead><tbody>
+        <tr><td>Console does not open</td><td>Ingress or agent Pod is unavailable.</td><td>Run <code>kubectl get ingress,pods -n agent-demo</code> and call <code>/health/ready</code>.</td></tr>
+        <tr><td>One or more red status dots</td><td>The agent cannot reach that dependency.</td><td>Inspect <code>/api/system</code> and the relevant Deployment logs.</td></tr>
+        <tr><td>Mock works but Ollama fails</td><td>Host Ollama, model, or Pod route is unavailable.</td><td>Run <code>python3 -m tool_calling_demo preflight --live</code> with <code>PYTHONPATH=src</code>.</td></tr>
+        <tr><td>Trace link opens no data</td><td>Collector export is delayed or failing.</td><td>Wait two seconds, refresh, then inspect <code>deployment/otel-collector</code> logs.</td></tr>
+        <tr><td>Old code still runs</td><td>The rebuilt image was not loaded into kind.</td><td>Rebuild, run <code>kind load docker-image</code>, and restart both application Deployments.</td></tr>
+      </tbody></table></div></div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="shell">
+      Live console: <a href="http://tool-calling.localtest.me">tool-calling.localtest.me</a>. Related files:
+      <a href="../README.md">README.md</a>, <a href="KIND_JAEGER.md">kind runbook</a>, and
+      <a href="HOLISTIC_DEMO_PLAN.md">holistic plan</a>.
+    </div>
+  </footer>
+
+  <script>
+    document.querySelectorAll("[data-copy]").forEach((button) => {
+      button.addEventListener("click", async () => {
+        const value = button.getAttribute("data-copy") || "";
+        try {
+          await navigator.clipboard.writeText(value);
+          const old = button.textContent;
+          button.textContent = "Copied";
+          setTimeout(() => { button.textContent = old; }, 1000);
+        } catch {
+          button.textContent = "Select";
+        }
+      });
+    });
+  </script>
+</body>
+</html>

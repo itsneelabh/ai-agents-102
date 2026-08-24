@@ -1,0 +1,25 @@
+[project]
+name = "tool-calling-demo"
+version = "0.2.0"
+description = "An observable agent tool-calling demo with a live ReAct console."
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.115,<1",
+  "httpx>=0.27,<1",
+  "jsonschema>=4.20,<5",
+  "mcp==1.27.2",
+  "opentelemetry-api>=1.30,<2",
+  "opentelemetry-exporter-otlp-proto-grpc>=1.30,<2",
+  "opentelemetry-sdk>=1.30,<2",
+  "uvicorn>=0.30,<1",
+]
+
+[project.scripts]
+tool-calling-demo = "tool_calling_demo.__main__:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.package-data]
+tool_calling_demo = ["static/*", "static_mcp_ops/*"]

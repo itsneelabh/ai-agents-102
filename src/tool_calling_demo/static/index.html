@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agent Tool Calling Lab</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-block">
+      <div class="brand-mark" aria-hidden="true">TC</div>
+      <div>
+        <h1>Agent Tool Calling Lab</h1>
+        <p>Internal function and REST execution</p>
+      </div>
+    </div>
+    <div class="system-status" id="system-status" aria-label="System status">
+      <span class="status-item"><i class="status-dot pending"></i>Agent</span>
+      <span class="status-item"><i class="status-dot pending"></i>Shipping</span>
+      <span class="status-item"><i class="status-dot pending"></i>Collector</span>
+      <span class="status-item"><i class="status-dot pending"></i>Jaeger</span>
+      <span class="status-item"><i class="status-dot pending"></i>Ollama</span>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="control-band" aria-labelledby="run-heading">
+      <div class="section-heading">
+        <div>
+          <span class="eyebrow">Run control</span>
+          <h2 id="run-heading">Start an agent run</h2>
+        </div>
+        <div class="mode-control" aria-label="Execution mode">
+          <input type="radio" name="mode" id="mode-mock" value="mock" checked>
+          <label for="mode-mock">Mock</label>
+          <input type="radio" name="mode" id="mode-ollama" value="ollama">
+          <label for="mode-ollama">Ollama</label>
+        </div>
+      </div>
+      <form id="run-form" class="run-form">
+        <label for="question">Question</label>
+        <div class="question-row">
+          <textarea id="question" rows="2" maxlength="1000">Can we ship demo-laptop-13 to Austin, TX?</textarea>
+          <button id="run-button" type="submit"><span aria-hidden="true">▶</span> Run scenario</button>
+        </div>
+      </form>
+
+      <div class="answer-view" id="answer-view" hidden>
+        <h3>Final answer</h3>
+        <p id="answer"></p>
+      </div>
+    </section>
+
+    <section class="execution-grid">
+      <aside class="inspector-panel" aria-labelledby="inspector-heading">
+        <div class="panel-heading">
+          <div>
+            <span class="eyebrow">Harness state</span>
+            <h2 id="inspector-heading">Run inspector</h2>
+          </div>
+        </div>
+        <dl class="run-facts">
+          <div><dt>Run ID</dt><dd id="fact-run">—</dd></div>
+          <div><dt>Trace ID</dt><dd id="fact-trace">—</dd></div>
+          <div><dt>Mode</dt><dd id="fact-mode">—</dd></div>
+          <div><dt>Iteration</dt><dd id="fact-iteration">0</dd></div>
+          <div><dt>Tool calls</dt><dd id="fact-tools">0</dd></div>
+          <div><dt>Current phase</dt><dd id="fact-phase">—</dd></div>
+        </dl>
+        <a id="trace-link" class="trace-link disabled" href="#" target="_blank" rel="noreferrer">Open trace in Jaeger ↗</a>
+      </aside>
+
+      <div class="timeline-panel" aria-labelledby="timeline-heading">
+        <div class="panel-heading">
+          <div>
+            <span class="eyebrow">Execution stream</span>
+            <h2 id="timeline-heading">ReAct timeline</h2>
+          </div>
+          <div class="run-state" id="run-state" data-state="idle">Idle</div>
+        </div>
+        <nav class="phase-tabs" aria-label="Timeline phase filters">
+          <button class="phase-tab active" data-phase="all" type="button">All</button>
+          <button class="phase-tab" data-phase="reason" type="button">Reason</button>
+          <button class="phase-tab" data-phase="act" type="button">Act</button>
+          <button class="phase-tab" data-phase="observe" type="button">Observe</button>
+          <button class="phase-tab" data-phase="decide" type="button">Decide</button>
+        </nav>
+        <div class="timeline" id="timeline" aria-live="polite">
+          <div class="empty-state">
+            <strong>Awaiting run</strong>
+            <span>No execution events</span>
+          </div>
+        </div>
+      </div>
+
+      <section class="payload-panel" aria-labelledby="payload-heading">
+        <div class="payload-heading">
+          <div>
+            <span class="eyebrow">Event data</span>
+            <h2 id="payload-heading">Selected event</h2>
+          </div>
+          <span id="payload-type">—</span>
+        </div>
+        <pre id="payload">{}</pre>
+      </section>
+    </section>
+
+    <section class="registry-band" aria-labelledby="registry-heading">
+      <div class="section-heading compact">
+        <div>
+          <span class="eyebrow">Harness configuration</span>
+          <h2 id="registry-heading">Tool registry</h2>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Tool</th><th>Boundary</th><th>Schema</th><th>Executor</th></tr></thead>
+          <tbody id="tool-registry"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

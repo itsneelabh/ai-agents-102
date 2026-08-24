@@ -1,0 +1,92 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcp-ops-agent
+  namespace: agent-demo
+  labels:
+    app.kubernetes.io/name: mcp-ops-agent
+    app.kubernetes.io/part-of: mcp-operations-demo
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: mcp-ops-agent
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: mcp-ops-agent
+        app.kubernetes.io/part-of: mcp-operations-demo
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: agent
+          image: tool-calling-demo:local
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "tool_calling_demo", "serve-mcp-ops-agent"]
+          envFrom:
+            - configMapRef:
+                name: mcp-ops-config
+          env:
+            - name: OTEL_SERVICE_NAME
+              value: mcp-ops-agent
+            - name: POD_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+            initialDelaySeconds: 4
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 6
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 6
+          resources:
+            requests:
+              cpu: 100m
+              memory: 192Mi
+            limits:
+              cpu: "1"
+              memory: 640Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            readOnlyRootFilesystem: true
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mcp-ops-agent
+  namespace: agent-demo
+  labels:
+    app.kubernetes.io/name: mcp-ops-agent
+    app.kubernetes.io/part-of: mcp-operations-demo
+spec:
+  selector:
+    app.kubernetes.io/name: mcp-ops-agent
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

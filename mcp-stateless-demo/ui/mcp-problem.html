@@ -1,0 +1,3049 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Why MCP Exists</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #080b0e;
+      --surface: #10171d;
+      --surface-2: #172128;
+      --surface-3: #1e2a32;
+      --border: #34434d;
+      --text: #f2f6f8;
+      --muted: #a9b6be;
+      --cyan: #00e5d4;
+      --yellow: #ffd000;
+      --green: #38ef73;
+      --red: #ff5630;
+      --magenta: #ff49da;
+      --blue: #4385ff;
+      --radius: 6px;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { min-width: 320px; min-height: 100%; margin: 0; background: var(--bg); }
+    body {
+      overflow: hidden;
+      color: var(--text);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      letter-spacing: 0;
+    }
+    body.deep-page-active { overflow: auto; }
+    button, a { font: inherit; }
+    button:focus-visible, a:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+    code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+
+    .deck-shell {
+      height: 100vh;
+      height: 100dvh;
+      display: grid;
+      grid-template-rows: 62px minmax(0, 1fr) 62px;
+      background: var(--bg);
+    }
+    body.deep-page-active .deck-shell {
+      min-height: 100vh;
+      min-height: 100dvh;
+      height: auto;
+      grid-template-rows: 62px auto 62px;
+    }
+    body.deep-page-active .deck { overflow: visible; }
+    body.deep-page-active .full-interaction-page.active {
+      position: relative;
+      inset: auto;
+      overflow: visible;
+    }
+
+    .deck-header {
+      z-index: 20;
+      padding: 0 26px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      border-bottom: 1px solid var(--border);
+      background: #0b1014;
+    }
+    .brand {
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      font-weight: 780;
+    }
+    .brand-mark {
+      width: 38px;
+      height: 34px;
+      display: grid;
+      place-items: center;
+      border: 1px solid #158c83;
+      border-radius: 4px;
+      background: #0c2927;
+      color: var(--cyan);
+      font-size: 11px;
+    }
+    .brand-name { font-size: 15px; white-space: nowrap; }
+    .brand-topic {
+      overflow: hidden;
+      color: var(--muted);
+      font-size: 13px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .back-link {
+      flex: 0 0 auto;
+      color: var(--cyan);
+      font-size: 13px;
+      font-weight: 700;
+      text-decoration: none;
+    }
+    .back-link:hover { color: #8ffff6; }
+
+    .deck {
+      position: relative;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .page {
+      position: absolute;
+      inset: 0;
+      padding: 42px max(32px, calc((100vw - 1500px) / 2));
+      display: none;
+      overflow: auto;
+      background: var(--bg);
+    }
+    .page.active {
+      display: grid;
+      animation: enter 220ms ease-out;
+    }
+    @keyframes enter {
+      from { opacity: 0; transform: translateX(18px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .page.active { animation: none; }
+    }
+
+    .page-inner {
+      width: min(1436px, 100%);
+      min-height: 100%;
+      margin: 0 auto;
+      display: grid;
+      align-content: center;
+      gap: 28px;
+    }
+    .page-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      color: var(--cyan);
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+    .page-label::before {
+      content: "";
+      width: 30px;
+      height: 3px;
+      background: var(--cyan);
+    }
+    h1, h2, h3, p { margin: 0; }
+    h1 {
+      max-width: 780px;
+      font-size: 58px;
+      line-height: 1.04;
+      font-weight: 820;
+    }
+    h2 {
+      max-width: 1080px;
+      font-size: 40px;
+      line-height: 1.12;
+      font-weight: 800;
+    }
+    h3 { font-size: 18px; line-height: 1.25; }
+    .lead {
+      max-width: 860px;
+      color: #d0d9df;
+      font-size: 21px;
+      line-height: 1.5;
+    }
+    .accent { color: var(--cyan); }
+    .warning { color: var(--yellow); }
+    .danger { color: #ff8168; }
+    .success { color: var(--green); }
+    .muted { color: var(--muted); }
+
+    .hero {
+      background-color: #080c10;
+      background-image: url("/static/assets/mcp-integration-tangle.png");
+      background-position: calc(50% + clamp(208px, 15vw, 290px)) center;
+      background-repeat: no-repeat;
+      background-size: min(52vw, 1100px) auto;
+    }
+    .hero::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      background: rgba(4, 8, 11, .18);
+      pointer-events: none;
+    }
+    .hero .page-inner {
+      position: relative;
+      z-index: 1;
+      align-content: start;
+      padding-top: 7vh;
+    }
+    .hero-copy {
+      width: min(660px, 52%);
+      padding: 26px 0;
+      text-shadow: 0 2px 18px #000;
+    }
+    .hero .lead { max-width: 590px; margin-top: 20px; }
+    .hero-kicker {
+      margin-top: 30px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      color: var(--yellow);
+      font: 700 14px ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .hero-kicker i {
+      width: 42px;
+      height: 1px;
+      background: var(--yellow);
+    }
+
+    .simple-path {
+      display: grid;
+      grid-template-columns: minmax(190px, 1fr) 70px minmax(220px, 1.15fr) 70px minmax(190px, 1fr);
+      align-items: center;
+      gap: 12px;
+    }
+    .system-node {
+      min-height: 150px;
+      padding: 22px;
+      display: grid;
+      align-content: center;
+      gap: 8px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+    }
+    .system-node.focus { border-color: #1b9c92; background: #0d2827; }
+    .system-node.api { border-color: #8a7215; background: #25200d; }
+    .node-icon {
+      width: 44px;
+      height: 44px;
+      display: grid;
+      place-items: center;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      background: var(--surface-3);
+      color: var(--cyan);
+      font: 800 13px ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .system-node strong { font-size: 19px; }
+    .system-node span { color: var(--muted); font-size: 14px; line-height: 1.4; }
+    .path-arrow {
+      position: relative;
+      height: 2px;
+      background: var(--cyan);
+    }
+    .path-arrow::after {
+      content: "";
+      position: absolute;
+      right: -1px;
+      top: -5px;
+      border-top: 6px solid transparent;
+      border-bottom: 6px solid transparent;
+      border-left: 9px solid var(--cyan);
+    }
+    .single-caption {
+      max-width: 980px;
+      padding: 15px 18px;
+      border-left: 3px solid var(--green);
+      background: #0d2115;
+      color: #d8e9dd;
+      font-size: 16px;
+      line-height: 1.45;
+    }
+    .single-call-page .page-inner { gap: 16px; }
+    .single-call-page .system-node { min-height: 120px; padding: 16px 20px; }
+    .single-call-page .node-icon { width: 38px; height: 36px; }
+    .adapter-code {
+      min-width: 0;
+      overflow: hidden;
+      border: 1px solid #2e424d;
+      border-left: 3px solid var(--cyan);
+      border-radius: var(--radius);
+      background: #070a0d;
+    }
+    .code-heading {
+      min-height: 42px;
+      padding: 0 15px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      border-bottom: 1px solid #2e424d;
+      background: #101820;
+    }
+    .code-heading strong { color: var(--cyan); font-size: 14px; }
+    .code-heading span { color: var(--muted); font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .adapter-code pre {
+      margin: 0;
+      padding: 15px 18px;
+      overflow: auto;
+      color: #d9e4ea;
+      font-size: 12px;
+      line-height: 1.42;
+      white-space: pre;
+    }
+    .code-comment { color: #8396a2; }
+    .code-schema { color: var(--cyan); }
+    .code-dispatch { color: var(--yellow); }
+    .code-http { color: #ff8b75; }
+    .code-observe { color: var(--green); }
+
+    .matrix-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.3fr) minmax(280px, .55fr);
+      gap: 32px;
+      align-items: stretch;
+    }
+    .adapter-matrix {
+      min-width: 0;
+      display: grid;
+      grid-template-columns: 112px repeat(5, minmax(74px, 1fr));
+      grid-template-rows: 48px repeat(4, 68px);
+      gap: 7px;
+    }
+    .matrix-corner, .matrix-tool, .matrix-agent, .adapter-cell {
+      min-width: 0;
+      display: grid;
+      place-items: center;
+      border-radius: 4px;
+      text-align: center;
+    }
+    .matrix-corner {
+      color: var(--muted);
+      font: 700 11px ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .matrix-tool {
+      border: 1px solid #7e6917;
+      background: #241f0d;
+      color: var(--yellow);
+      font-size: 12px;
+      font-weight: 750;
+    }
+    .matrix-agent {
+      border: 1px solid #197f79;
+      background: #0d2927;
+      color: var(--cyan);
+      font-size: 12px;
+      font-weight: 750;
+    }
+    .adapter-cell {
+      border: 1px solid #733b3d;
+      background: #281416;
+      color: #ff8c76;
+      font: 700 11px ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .adapter-cell:nth-child(3n) { border-color: #634067; color: #ff83e5; }
+    .adapter-cell:nth-child(4n) { border-color: #705f1d; color: #ffe15f; }
+    .matrix-score {
+      padding: 28px;
+      display: grid;
+      align-content: center;
+      justify-items: start;
+      border: 1px solid #733b3d;
+      border-radius: var(--radius);
+      background: #211214;
+    }
+    .matrix-score strong { color: #ff8068; font-size: 62px; line-height: 1; }
+    .matrix-score span { margin-top: 9px; color: #f1c8c1; font-size: 17px; line-height: 1.4; }
+    .matrix-score code { margin-top: 22px; color: var(--yellow); font-size: 18px; }
+
+    .burden-map {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-rows: auto auto;
+      gap: 14px;
+    }
+    .burden {
+      min-height: 124px;
+      padding: 18px;
+      display: grid;
+      grid-template-columns: 42px minmax(0, 1fr);
+      align-content: center;
+      gap: 13px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+    }
+    .burden b {
+      width: 42px;
+      height: 42px;
+      display: grid;
+      place-items: center;
+      border: 1px solid currentColor;
+      border-radius: 50%;
+      color: var(--cyan);
+      font: 800 14px ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .burden:nth-child(2) b { color: var(--yellow); }
+    .burden:nth-child(3) b { color: var(--magenta); }
+    .burden:nth-child(4) b { color: var(--red); }
+    .burden:nth-child(5) b { color: var(--green); }
+    .burden:nth-child(6) b { color: var(--blue); }
+    .burden h3 { margin-bottom: 5px; }
+    .burden p { color: var(--muted); font-size: 14px; line-height: 1.4; }
+    .burden-summary {
+      padding: 15px 18px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      border-left: 3px solid var(--red);
+      background: #241315;
+      color: #ffd4cc;
+      font-size: 16px;
+    }
+    .burden-summary strong { color: #ff8068; }
+
+    .before-after {
+      display: grid;
+      grid-template-columns: minmax(0, .92fr) 54px minmax(0, 1.08fr);
+      gap: 22px;
+      align-items: stretch;
+    }
+    .architecture {
+      min-height: 410px;
+      padding: 22px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+    }
+    .architecture.before { border-color: #6e3538; background: #1e1214; }
+    .architecture.after { border-color: #197f79; background: #0c2222; }
+    .architecture-header {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      align-items: baseline;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .architecture-header strong { font-size: 20px; }
+    .architecture-header span { color: var(--muted); font-size: 13px; }
+    .mini-tangle {
+      height: 300px;
+      padding: 28px 0;
+      display: grid;
+      grid-template-columns: 100px 1fr 100px;
+      align-items: center;
+      gap: 18px;
+    }
+    .mini-stack { display: grid; gap: 12px; }
+    .mini-node {
+      min-height: 50px;
+      display: grid;
+      place-items: center;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      background: var(--surface-2);
+      color: #dce5ea;
+      font-size: 12px;
+      font-weight: 750;
+      text-align: center;
+    }
+    .wire-chaos {
+      height: 230px;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-rows: repeat(3, minmax(0, 1fr));
+      border: 1px dashed #854247;
+      background: #170d0f;
+      text-align: center;
+    }
+    .wire-chaos span {
+      min-width: 0;
+      padding: 7px 5px;
+      display: grid;
+      place-items: center;
+      border-right: 1px dashed #854247;
+      border-bottom: 1px dashed #854247;
+      background: #281416;
+      color: #ff8c76;
+      font: 750 11px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace;
+      overflow-wrap: anywhere;
+    }
+    .wire-chaos span:nth-child(3n) { border-right: 0; }
+    .wire-chaos span:nth-child(n + 7) { border-bottom: 0; }
+    .wire-chaos span:nth-child(even) { background: #211216; color: #ff9b88; }
+    .architecture-arrow {
+      display: grid;
+      place-items: center;
+      color: var(--cyan);
+      font-size: 35px;
+      font-weight: 800;
+    }
+    .mcp-topology {
+      height: 300px;
+      padding: 28px 0;
+      display: grid;
+      grid-template-columns: 1fr 32px 1.1fr 32px 1fr;
+      align-items: center;
+      gap: 8px;
+    }
+    .topology-column { display: grid; gap: 11px; }
+    .topology-node {
+      min-height: 58px;
+      padding: 9px;
+      display: grid;
+      place-items: center;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      background: var(--surface-2);
+      font-size: 12px;
+      font-weight: 750;
+      text-align: center;
+    }
+    .topology-column.clients .topology-node { border-color: #197f79; color: var(--cyan); }
+    .topology-column.servers .topology-node { border-color: #7e6917; color: var(--yellow); }
+    .protocol-rail {
+      min-height: 226px;
+      padding: 18px 12px;
+      display: grid;
+      place-items: center;
+      border: 2px solid var(--cyan);
+      border-radius: var(--radius);
+      background: #0c302d;
+      color: white;
+      text-align: center;
+    }
+    .protocol-rail strong { display: block; font-size: 25px; }
+    .protocol-rail span { display: block; margin-top: 6px; color: #b9f5ef; font-size: 12px; line-height: 1.4; }
+    .rail-arrow { color: var(--cyan); font-size: 25px; text-align: center; }
+
+    .architecture-visual-page .page-inner {
+      min-height: auto;
+      align-content: start;
+      gap: 18px;
+    }
+    .architecture-visual-intro .lead {
+      margin-top: 8px;
+      max-width: 1040px;
+      font-size: 17px;
+    }
+    .architecture-figure {
+      width: min(1180px, 100%);
+      margin: 0 auto;
+    }
+    .architecture-scene-wrap {
+      min-width: 0;
+      overflow-x: auto;
+      scrollbar-color: #40505f transparent;
+    }
+    .architecture-scene {
+      position: relative;
+      min-width: 940px;
+      aspect-ratio: 16 / 10;
+      padding-top: 6%;
+      overflow: hidden;
+      border-top: 3px solid var(--cyan);
+      background: #05080a;
+    }
+    .architecture-scene > img {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .architecture-label {
+      position: absolute;
+      z-index: 2;
+      min-width: 132px;
+      padding: 7px 9px;
+      border-left: 3px solid var(--cyan);
+      background: rgba(5, 9, 12, .92);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 820;
+      line-height: 1.25;
+      text-shadow: 0 1px 8px #000;
+    }
+    .architecture-label span {
+      display: block;
+      margin-top: 3px;
+      color: var(--muted);
+      font: 10px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-weight: 500;
+    }
+    .host-label {
+      top: 1%;
+      left: 2%;
+      border-left-color: var(--magenta);
+    }
+    .clients-label {
+      top: 1%;
+      left: 20%;
+    }
+    .protocol-label {
+      top: 1%;
+      left: 38%;
+      width: 215px;
+      min-width: 0;
+      box-sizing: border-box;
+    }
+    .servers-label {
+      top: 1%;
+      left: calc(61.5% - 40px);
+      border-left-color: var(--yellow);
+    }
+    .external-label {
+      top: 1%;
+      left: 82%;
+      border-left-color: var(--blue);
+    }
+    .server-lane-label {
+      left: 61.2%;
+      min-width: 0;
+      padding: 5px 7px;
+      transform: translateX(-50%);
+      border-left-color: var(--yellow);
+      font-size: 10px;
+    }
+    .jira-server-label { top: 17.5%; }
+    .postgres-server-label { top: calc(39.5% + 6px); }
+    .kubernetes-server-label { top: calc(61.5% + 6px); }
+    .backend-label {
+      left: 82%;
+      min-width: 150px;
+      padding: 5px 7px;
+      font-size: 11px;
+    }
+    .jira-backend-label {
+      top: 12%;
+      border-left-color: var(--blue);
+    }
+    .postgres-backend-label {
+      top: 38%;
+      border-left-color: var(--green);
+    }
+    .kubernetes-backend-label {
+      top: 62%;
+      border-left-color: #a36cff;
+    }
+    .backend-protocol-label {
+      position: absolute;
+      z-index: 2;
+      left: 72%;
+      width: 86px;
+      padding: 4px 0;
+      transform: translateY(calc(-100% - 2px));
+      border-bottom: 2px solid var(--blue);
+      background: rgba(5, 9, 12, .9);
+      color: #dce9ff;
+      font: 850 11px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace;
+      text-align: center;
+      white-space: nowrap;
+      text-shadow: 0 1px 7px #000;
+    }
+    .jira-protocol-label { top: 27.6%; }
+    .postgres-protocol-label {
+      top: 50.1%;
+      border-bottom-color: var(--green);
+      color: #d5ffe0;
+    }
+    .kubernetes-protocol-label {
+      top: 72.1%;
+      border-bottom-color: #a36cff;
+      color: #ebddff;
+    }
+    .primitive-label {
+      left: 37%;
+      bottom: 3%;
+      min-width: 220px;
+      border-left-color: var(--green);
+    }
+    .boundary-marker {
+      position: absolute;
+      z-index: 2;
+      top: 35%;
+      left: 69.7%;
+      padding: 9px 10px;
+      transform: translate(-50%, -50%) rotate(-90deg);
+      background: rgba(5, 9, 12, .94);
+      color: var(--magenta);
+      font: 900 14px ui-monospace, SFMono-Regular, Menlo, monospace;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+    .architecture-caption {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      border-bottom: 1px solid var(--border);
+      background: #0c1115;
+    }
+    .architecture-caption span {
+      padding: 12px 15px;
+      border-right: 1px solid var(--border);
+      color: #c8d3d9;
+      font-size: 12px;
+      line-height: 1.4;
+    }
+    .architecture-caption span:last-child { border-right: 0; }
+    .architecture-caption strong {
+      margin-right: 5px;
+      color: var(--cyan);
+      font-size: 11px;
+      text-transform: uppercase;
+    }
+    .architecture-caption span:nth-child(2) strong { color: var(--yellow); }
+    .architecture-caption span:nth-child(3) strong { color: var(--magenta); }
+
+    .primitives-page .page-inner {
+      align-content: center;
+      gap: 18px;
+    }
+    .primitives-page .lead {
+      max-width: 1100px;
+      font-size: 17px;
+    }
+    .primitive-card-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .primitive-card {
+      min-height: 178px;
+      padding: 17px 18px;
+      display: grid;
+      align-content: start;
+      gap: 10px;
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--cyan);
+      border-radius: var(--radius);
+      background: linear-gradient(180deg, rgba(0, 229, 212, .08), var(--surface) 42%);
+    }
+    .primitive-card.resources {
+      border-top-color: var(--green);
+      background: linear-gradient(180deg, rgba(56, 239, 115, .08), var(--surface) 42%);
+    }
+    .primitive-card.prompts {
+      border-top-color: var(--magenta);
+      background: linear-gradient(180deg, rgba(255, 73, 218, .08), var(--surface) 42%);
+    }
+    .primitive-card header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .primitive-card h3 { margin: 0; font-size: 24px; }
+    .primitive-kind {
+      padding: 4px 7px;
+      border: 1px solid #26756f;
+      background: #0b2927;
+      color: var(--cyan);
+      font: 800 10px ui-monospace, SFMono-Regular, Menlo, monospace;
+      text-transform: uppercase;
+    }
+    .resources .primitive-kind { border-color: #28713f; background: #102719; color: var(--green); }
+    .prompts .primitive-kind { border-color: #79316c; background: #291126; color: #ff83e7; }
+    .primitive-card p {
+      margin: 0;
+      color: #c7d2d8;
+      font-size: 14px;
+      line-height: 1.45;
+    }
+    .primitive-owner {
+      color: var(--muted);
+      font: 700 11px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .primitive-owner strong { color: var(--text); }
+    .primitive-methods {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+    .primitive-methods code {
+      padding: 5px 7px;
+      border: 1px solid #31434d;
+      background: #080d11;
+      color: #dce8ed;
+      font-size: 11px;
+    }
+    .capability-explainer {
+      display: grid;
+      grid-template-columns: minmax(330px, .82fr) minmax(0, 1.18fr);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--yellow);
+      background: #0c1115;
+    }
+    .capability-wire {
+      padding: 15px 18px;
+      border-right: 1px solid var(--border);
+      background: #090d10;
+    }
+    .capability-wire strong {
+      display: block;
+      margin-bottom: 8px;
+      color: var(--yellow);
+      font: 800 11px ui-monospace, SFMono-Regular, Menlo, monospace;
+      text-transform: uppercase;
+    }
+    .capability-wire pre {
+      margin: 0;
+      color: #dce6eb;
+      font-size: 11px;
+      line-height: 1.38;
+      white-space: pre-wrap;
+    }
+    .capability-meanings {
+      padding: 13px 17px;
+      display: grid;
+      align-content: center;
+      gap: 9px;
+    }
+    .capability-fact {
+      display: grid;
+      grid-template-columns: 150px minmax(0, 1fr);
+      gap: 13px;
+      align-items: baseline;
+    }
+    .capability-fact code {
+      color: var(--cyan);
+      font-size: 11px;
+      font-weight: 800;
+    }
+    .capability-fact span {
+      color: #c4d0d6;
+      font-size: 12px;
+      line-height: 1.42;
+    }
+    .primitive-demo-focus {
+      padding: 12px 15px;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 14px;
+      align-items: center;
+      border-left: 4px solid var(--green);
+      background: #0d2115;
+      color: #d5e7da;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    .primitive-demo-focus strong { color: var(--green); white-space: nowrap; }
+    .primitive-demo-focus code { color: #a9ffc0; }
+    .server-tool-page .page-inner {
+      align-content: center;
+      gap: 16px;
+    }
+    .server-tool-page .lead {
+      max-width: 1080px;
+      font-size: 17px;
+    }
+    .jira-anatomy-scroll {
+      min-width: 0;
+      overflow-x: auto;
+      scrollbar-color: #40505f transparent;
+    }
+    .jira-anatomy-visual {
+      min-width: 1120px;
+      display: grid;
+      grid-template-columns: 138px 34px minmax(670px, 1fr) 34px 218px;
+      align-items: stretch;
+      gap: 10px;
+    }
+    .anatomy-client,
+    .jira-backend {
+      min-height: 300px;
+      padding: 18px;
+      display: grid;
+      align-content: center;
+      gap: 9px;
+      border-radius: var(--radius);
+      background: var(--surface);
+    }
+    .anatomy-client {
+      border: 1px solid #197f79;
+      border-top: 3px solid var(--cyan);
+    }
+    .anatomy-client strong,
+    .jira-backend strong {
+      font-size: 20px;
+      line-height: 1.2;
+    }
+    .anatomy-client span,
+    .jira-backend span {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.4;
+    }
+    .anatomy-client code,
+    .jira-backend code {
+      color: var(--cyan);
+      font-size: 10px;
+      line-height: 1.45;
+    }
+    .anatomy-arrow {
+      display: grid;
+      place-items: center;
+      color: var(--cyan);
+      font-size: 28px;
+      font-weight: 850;
+    }
+    .mcp-server-anatomy {
+      min-height: 300px;
+      padding: 14px;
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+      gap: 10px;
+      border: 2px solid #8a7215;
+      border-radius: var(--radius);
+      background: #18170d;
+    }
+    .server-anatomy-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 0 3px 10px;
+      border-bottom: 1px solid #5c511f;
+    }
+    .server-anatomy-header div {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+    }
+    .server-anatomy-mark {
+      width: 44px;
+      height: 38px;
+      display: grid;
+      place-items: center;
+      border: 1px solid #8a7215;
+      background: #30280b;
+      color: var(--yellow);
+      font: 900 11px ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .server-anatomy-header strong { font-size: 21px; }
+    .server-anatomy-header > code {
+      color: #d7c985;
+      font-size: 10px;
+    }
+    .server-layer-grid {
+      display: grid;
+      grid-template-columns: .85fr 1.45fr 1fr;
+      gap: 9px;
+    }
+    .server-layer {
+      min-width: 0;
+      padding: 13px;
+      display: grid;
+      align-content: start;
+      gap: 9px;
+      border-left: 3px solid var(--cyan);
+      background: #0d2528;
+    }
+    .server-layer.registry {
+      border-left-color: var(--green);
+      background: #0d2816;
+    }
+    .server-layer.execution {
+      border-left-color: var(--magenta);
+      background: #281023;
+    }
+    .layer-label {
+      font: 850 10px ui-monospace, SFMono-Regular, Menlo, monospace;
+      text-transform: uppercase;
+    }
+    .protocol .layer-label { color: var(--cyan); }
+    .registry .layer-label { color: var(--green); }
+    .execution .layer-label { color: var(--magenta); }
+    .server-layer h3 {
+      font-size: 16px;
+      line-height: 1.2;
+    }
+    .protocol-methods,
+    .execution-steps {
+      display: grid;
+      gap: 6px;
+    }
+    .protocol-methods code,
+    .execution-steps span {
+      padding: 6px 7px;
+      background: rgba(5, 9, 12, .55);
+      color: #c9e8e5;
+      font-size: 10px;
+      line-height: 1.25;
+    }
+    .execution-steps span { color: #f2cbe9; }
+    .jira-tool-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .jira-tool-list code {
+      min-width: 0;
+      padding: 7px 8px;
+      overflow: hidden;
+      border-left: 2px solid var(--green);
+      background: #12391e;
+      color: #dcffe5;
+      font-size: 10px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .registry-note {
+      color: #a9ddb5;
+      font-size: 10px;
+      line-height: 1.35;
+    }
+    .jira-backend {
+      border: 1px solid #355d9d;
+      border-top: 3px solid var(--blue);
+      background: #101a2a;
+    }
+    .jira-backend strong { color: #dce8ff; }
+    .jira-backend code { color: #8db7ff; }
+    .backend-objects {
+      display: grid;
+      gap: 6px;
+      color: #b7c8e4;
+      font-size: 11px;
+    }
+    .backend-objects span::before {
+      content: "— ";
+      color: var(--blue);
+    }
+    .jira-dynamic-strip {
+      min-height: 68px;
+      padding: 12px 15px;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+      gap: 18px;
+      border-left: 4px solid var(--green);
+      background: #0d2816;
+    }
+    .jira-dynamic-strip strong {
+      color: var(--green);
+      font-size: 15px;
+      white-space: nowrap;
+    }
+    .jira-dynamic-flow {
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      color: #d4ffdf;
+      font: 11px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .jira-dynamic-flow b { color: var(--cyan); font-size: 18px; }
+
+    .discovery-registry-page .page-inner {
+      align-content: center;
+      gap: 20px;
+    }
+    .discovery-registry-page .lead {
+      max-width: 1080px;
+      font-size: 17px;
+    }
+    .registry-discovery-flow {
+      display: grid;
+      grid-template-columns: minmax(180px, .75fr) 116px minmax(290px, 1.25fr) 116px minmax(210px, .9fr);
+      align-items: center;
+      gap: 10px;
+    }
+    .registry-server-stack {
+      min-height: 350px;
+      display: grid;
+      align-content: center;
+      gap: 12px;
+    }
+    .registry-server {
+      padding: 15px 16px;
+      border-left: 4px solid var(--yellow);
+      background: var(--surface);
+    }
+    .registry-server strong {
+      display: block;
+      font-size: 17px;
+    }
+    .registry-server span {
+      display: block;
+      margin-top: 5px;
+      color: var(--muted);
+      font: 700 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .registry-protocol-arrow {
+      display: grid;
+      justify-items: center;
+      gap: 8px;
+      color: var(--cyan);
+      text-align: center;
+    }
+    .registry-protocol-arrow strong {
+      font: 800 15px ui-monospace, SFMono-Regular, Menlo, monospace;
+      white-space: nowrap;
+    }
+    .registry-protocol-arrow span {
+      font-size: 38px;
+      line-height: 1;
+    }
+    .host-effective-registry {
+      min-height: 350px;
+      padding: 22px;
+      display: grid;
+      align-content: center;
+      gap: 14px;
+      border: 2px solid var(--cyan);
+      border-radius: var(--radius);
+      background: #092725;
+    }
+    .host-effective-registry h3 {
+      color: var(--cyan);
+      font-size: 23px;
+    }
+    .registry-tool-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 12px;
+      border: 1px solid #197d75;
+      background: #0d3935;
+    }
+    .registry-tool-row code {
+      overflow: hidden;
+      color: #e1fffc;
+      font-size: 12px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .registry-tool-row span {
+      color: #a9c9c6;
+      font: 700 10px ui-monospace, SFMono-Regular, Menlo, monospace;
+      white-space: nowrap;
+    }
+    .host-effective-registry p {
+      color: #bad9d6;
+      font-size: 13px;
+      line-height: 1.4;
+    }
+    .model-selection {
+      min-height: 350px;
+      padding: 22px;
+      display: grid;
+      align-content: center;
+      gap: 15px;
+      border-top: 3px solid var(--magenta);
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .model-selection h3 {
+      color: var(--magenta);
+      font-size: 23px;
+    }
+    .model-selection p {
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.4;
+    }
+    .selected-call {
+      padding: 13px;
+      border-left: 3px solid var(--magenta);
+      background: #2b1027;
+      color: #ffd5f6;
+      font: 700 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .registry-route-back {
+      padding: 13px 16px;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+      gap: 14px;
+      border-left: 4px solid var(--green);
+      background: #0d2816;
+      color: #d4ffdf;
+      font-size: 14px;
+      line-height: 1.4;
+    }
+    .registry-route-back strong {
+      color: var(--green);
+      white-space: nowrap;
+    }
+
+    .transport-page .page-inner {
+      min-height: auto;
+      padding-bottom: 40px;
+      align-content: start;
+      gap: 42px;
+    }
+    .transport-intro {
+      padding: 28px 0 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    .transport-intro .lead { margin-top: 12px; }
+    .protocol-version-note {
+      width: min(1180px, 100%);
+      margin: 0 auto;
+      padding: 14px 18px;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+      gap: 16px;
+      border-left: 4px solid var(--yellow);
+      background: #211c0d;
+      color: #e8e1c7;
+      font-size: 14px;
+      line-height: 1.45;
+    }
+    .protocol-version-note strong {
+      color: var(--yellow);
+      font-size: 16px;
+      white-space: nowrap;
+    }
+    .protocol-version-note code { color: #fff2a8; }
+    .transport-chapter {
+      display: grid;
+      gap: 18px;
+    }
+    .chapter-heading {
+      width: min(1180px, 100%);
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 52px minmax(0, 1fr);
+      align-items: center;
+      gap: 16px;
+    }
+    .chapter-number {
+      width: 52px;
+      height: 52px;
+      display: grid;
+      place-items: center;
+      border: 2px solid var(--cyan);
+      border-radius: 50%;
+      color: var(--cyan);
+      font: 850 18px ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .remote-chapter .chapter-number { border-color: var(--yellow); color: var(--yellow); }
+    .in-cluster-chapter .chapter-number { border-color: var(--green); color: var(--green); }
+    .chapter-heading h3 { font-size: 29px; }
+    .chapter-heading p { margin-top: 4px; color: var(--muted); font-size: 15px; line-height: 1.4; }
+    .transport-figure {
+      width: min(1180px, 100%);
+      margin: 0 auto;
+    }
+    .scene {
+      position: relative;
+      aspect-ratio: 16 / 9;
+      overflow: hidden;
+      border-top: 3px solid var(--cyan);
+      background: #05080a;
+    }
+    .remote-scene { border-top-color: var(--yellow); }
+    .in-cluster-scene { border-top-color: var(--green); }
+    .scene > img {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
+    }
+    .scene-label {
+      position: absolute;
+      min-width: 150px;
+      padding: 8px 10px;
+      border-left: 3px solid var(--cyan);
+      background: rgba(5, 9, 12, .9);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 780;
+      line-height: 1.3;
+      text-shadow: 0 1px 8px #000;
+    }
+    .scene-label span {
+      display: block;
+      margin-top: 3px;
+      color: var(--muted);
+      font: 11px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-weight: 500;
+    }
+    .stdio-client { top: 10%; left: 20%; }
+    .stdio-server { top: 10%; right: 18%; border-left-color: var(--yellow); }
+    .stdio-pipes {
+      top: 48%;
+      left: 50%;
+      min-width: 132px;
+      transform: translateX(-50%);
+      border-left-color: var(--green);
+      text-align: center;
+    }
+    .machine-boundary {
+      right: 3%;
+      bottom: 4%;
+      border-left-color: var(--magenta);
+    }
+    .http-client { top: 20%; left: 5%; }
+    .http-path {
+      top: 52.5%;
+      left: 42%;
+      min-width: 172px;
+      transform: translateX(-50%);
+      border-left-color: var(--yellow);
+      text-align: center;
+    }
+    .http-service {
+      top: 61%;
+      right: 31%;
+      min-width: 150px;
+      transform: translateX(-30px);
+      border-left-color: var(--yellow);
+    }
+    .http-replicas {
+      top: 7%;
+      left: 70%;
+      right: auto;
+      border-left-color: var(--green);
+    }
+    .remote-boundary {
+      right: 3%;
+      bottom: 4%;
+      border-left-color: var(--magenta);
+    }
+    .cluster-agent {
+      top: 7%;
+      left: 36%;
+    }
+    .cluster-browser {
+      top: 17%;
+      left: 3%;
+      border-left-color: var(--cyan);
+    }
+    .cluster-entry {
+      top: 58%;
+      left: 30%;
+      min-width: 190px;
+      transform: translate(-50%, -10px);
+      border-left-color: var(--yellow);
+      text-align: center;
+    }
+    .cluster-mcp {
+      top: 7%;
+      right: 6%;
+      border-left-color: var(--green);
+    }
+    .cluster-http-path {
+      top: 66%;
+      left: 66%;
+      min-width: 220px;
+      transform: translate(-50%, -10px);
+      border-left-color: var(--yellow);
+      text-align: center;
+    }
+    .cluster-boundary {
+      right: 3%;
+      bottom: 4%;
+      border-left-color: var(--magenta);
+    }
+    .scene-caption {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      border-bottom: 1px solid var(--border);
+      background: #0c1115;
+    }
+    .scene-fact {
+      min-width: 0;
+      padding: 14px 16px;
+      border-right: 1px solid var(--border);
+    }
+    .scene-fact:last-child { border-right: 0; }
+    .scene-fact strong {
+      display: block;
+      margin-bottom: 5px;
+      color: var(--cyan);
+      font-size: 12px;
+      text-transform: uppercase;
+    }
+    .remote-chapter .scene-fact strong { color: var(--yellow); }
+    .in-cluster-chapter .scene-fact strong { color: var(--green); }
+    .scene-fact span { color: #c8d3d9; font-size: 13px; line-height: 1.4; }
+    .transport-common {
+      width: min(1180px, 100%);
+      margin: 0 auto;
+      padding: 18px 20px;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+      gap: 18px;
+      border-left: 4px solid var(--green);
+      background: #0d2115;
+      color: #d8e9dd;
+      font-size: 15px;
+      line-height: 1.45;
+    }
+    .transport-common strong { color: var(--green); font-size: 18px; }
+
+    .full-interaction-page .page-inner {
+      min-height: auto;
+      padding-bottom: 40px;
+      align-content: start;
+      gap: 26px;
+    }
+    .interaction-intro {
+      padding: 24px 0 6px;
+      border-bottom: 1px solid var(--border);
+    }
+    .interaction-intro .lead {
+      max-width: 1050px;
+      margin-top: 12px;
+    }
+    .interaction-version-banner {
+      padding: 14px 18px;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+      gap: 16px;
+      border-left: 4px solid var(--green);
+      background: #0d2115;
+      color: #d6e9db;
+      font-size: 14px;
+      line-height: 1.45;
+    }
+    .interaction-version-banner strong {
+      color: var(--green);
+      font-size: 16px;
+      white-space: nowrap;
+    }
+    .interaction-version-banner code { color: #a9ffc0; }
+    .full-interaction-figure {
+      margin: 0;
+      border: 1px solid var(--border);
+      background: #080d11;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, .26);
+    }
+    .interaction-stage { min-width: 0; }
+    .interaction-actors {
+      position: relative;
+      z-index: 3;
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      border-bottom: 1px solid var(--border);
+      background: #0d1419;
+    }
+    .interaction-actor {
+      min-height: 86px;
+      padding: 15px 12px;
+      display: grid;
+      align-content: center;
+      justify-items: center;
+      gap: 5px;
+      border-right: 1px solid #27343d;
+      text-align: center;
+    }
+    .interaction-actor:last-child { border-right: 0; }
+    .interaction-actor i {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: var(--cyan);
+      box-shadow: 0 0 0 3px rgba(0, 229, 212, .14);
+    }
+    .interaction-actor:nth-child(2) i { background: var(--yellow); box-shadow: 0 0 0 3px rgba(255, 208, 0, .14); }
+    .interaction-actor:nth-child(3) i { background: var(--blue); box-shadow: 0 0 0 3px rgba(67, 133, 255, .16); }
+    .interaction-actor:nth-child(4) i { background: var(--green); box-shadow: 0 0 0 3px rgba(56, 239, 115, .14); }
+    .interaction-actor:nth-child(5) i { background: var(--magenta); box-shadow: 0 0 0 3px rgba(255, 73, 218, .14); }
+    .interaction-actor strong { font-size: 16px; }
+    .interaction-actor span {
+      color: var(--muted);
+      font: 11px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .interaction-body {
+      position: relative;
+      padding: 8px 0 18px;
+    }
+    .interaction-lifelines {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      pointer-events: none;
+    }
+    .interaction-lifelines i {
+      width: 1px;
+      height: 100%;
+      justify-self: center;
+      border-left: 1px dashed #32434d;
+    }
+    .interaction-phase-block {
+      position: relative;
+      z-index: 1;
+      padding: 10px 0 12px;
+    }
+    .interaction-phase-block + .interaction-phase-block { border-top: 1px solid #26343d; }
+    .interaction-phase-title {
+      width: max-content;
+      margin: 0 14px 8px;
+      padding: 5px 9px;
+      border-left: 3px solid var(--cyan);
+      background: #102225;
+      color: var(--cyan);
+      font: 800 11px ui-monospace, SFMono-Regular, Menlo, monospace;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+    }
+    .reason-phase .interaction-phase-title { border-color: var(--blue); background: #111b31; color: #83adff; }
+    .act-phase .interaction-phase-title { border-color: var(--green); background: #0e2517; color: var(--green); }
+    .interaction-row {
+      position: relative;
+      min-height: 58px;
+    }
+    .interaction-message {
+      position: absolute;
+      top: 7px;
+      left: var(--left);
+      right: calc(100% - var(--right));
+      height: 44px;
+      color: var(--cyan);
+    }
+    .interaction-message::before {
+      content: "";
+      position: absolute;
+      top: 25px;
+      right: 0;
+      left: 0;
+      height: 2px;
+      background: currentColor;
+      opacity: .72;
+    }
+    .interaction-message.forward::after,
+    .interaction-message.reverse::after {
+      content: "";
+      position: absolute;
+      top: 20px;
+      width: 0;
+      height: 0;
+      border-top: 6px solid transparent;
+      border-bottom: 6px solid transparent;
+    }
+    .interaction-message.forward::after {
+      right: -1px;
+      border-left: 9px solid currentColor;
+    }
+    .interaction-message.reverse::after {
+      left: -1px;
+      border-right: 9px solid currentColor;
+    }
+    .interaction-message.model { color: var(--blue); }
+    .interaction-message.mcp { color: var(--green); }
+    .interaction-message.backend { color: var(--magenta); }
+    .interaction-copy {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      z-index: 2;
+      max-width: 520px;
+      padding: 4px 9px;
+      transform: translateX(-50%);
+      border: 1px solid #31434d;
+      background: #0b1115;
+      color: #dce6eb;
+      font-size: 12px;
+      line-height: 1.35;
+      text-align: center;
+      white-space: nowrap;
+    }
+    .interaction-copy b {
+      margin-right: 6px;
+      color: var(--cyan);
+      font: 850 11px ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .interaction-message.model .interaction-copy b { color: #83adff; }
+    .interaction-message.mcp .interaction-copy b { color: var(--green); }
+    .interaction-message.backend .interaction-copy b { color: var(--magenta); }
+    .interaction-copy code { color: #f5f8fa; }
+    .interaction-self-row {
+      min-height: 52px;
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      align-items: center;
+    }
+    .interaction-self {
+      grid-column: 2;
+      margin: 0 16px;
+      padding: 9px 10px;
+      border: 1px solid #8a7215;
+      border-left: 4px solid var(--yellow);
+      background: #241e0c;
+      color: #f4e8ad;
+      font-size: 11px;
+      line-height: 1.4;
+      text-align: center;
+    }
+    .interaction-self strong { display: block; color: var(--yellow); font-size: 12px; }
+    .mrtr-strip {
+      position: relative;
+      z-index: 1;
+      padding: 16px 18px 18px;
+      border-top: 1px solid #6c5812;
+      background: #171407;
+    }
+    .mrtr-heading {
+      margin-bottom: 12px;
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+    .mrtr-heading strong { color: var(--yellow); font-size: 14px; }
+    .mrtr-heading span { color: #bfb48b; font-size: 12px; }
+    .mrtr-flow {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 22px;
+    }
+    .mrtr-step {
+      position: relative;
+      min-height: 76px;
+      padding: 12px;
+      border: 1px solid #5e511d;
+      background: #211c0b;
+    }
+    .mrtr-step:not(:last-child)::after {
+      content: "→";
+      position: absolute;
+      top: 50%;
+      right: -18px;
+      transform: translateY(-50%);
+      color: var(--yellow);
+      font-size: 20px;
+      font-weight: 850;
+    }
+    .mrtr-step b {
+      display: block;
+      margin-bottom: 5px;
+      color: var(--yellow);
+      font-size: 11px;
+      text-transform: uppercase;
+    }
+    .mrtr-step span { color: #ddd3ab; font-size: 11px; line-height: 1.4; }
+    .interaction-caption {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      border-top: 1px solid var(--border);
+      background: #0d1317;
+    }
+    .interaction-caption span {
+      padding: 13px 15px;
+      border-right: 1px solid var(--border);
+      color: #c4d0d6;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+    .interaction-caption span:last-child { border-right: 0; }
+    .interaction-caption strong { display: block; margin-bottom: 4px; color: var(--cyan); font-size: 12px; }
+    .interaction-caption span:nth-child(2) strong { color: var(--green); }
+    .interaction-caption span:nth-child(3) strong { color: var(--yellow); }
+    .interaction-source {
+      padding: 11px 15px;
+      border-top: 1px solid #26343d;
+      color: #87969f;
+      font-size: 11px;
+      line-height: 1.45;
+    }
+    .interaction-source a { color: #a7c6ff; }
+
+    .ownership-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 180px minmax(0, 1fr);
+      gap: 22px;
+      align-items: stretch;
+    }
+    .ownership {
+      padding: 22px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+    }
+    .ownership.mcp { border-top: 4px solid var(--cyan); }
+    .ownership.harness { border-top: 4px solid var(--yellow); }
+    .ownership h3 { margin-bottom: 18px; font-size: 22px; }
+    .ownership-list { display: grid; gap: 10px; }
+    .ownership-item {
+      min-height: 46px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      border-bottom: 1px solid var(--border);
+      color: #d9e2e7;
+      font-size: 15px;
+    }
+    .ownership-item:last-child { border-bottom: 0; }
+    .ownership-item i {
+      width: 24px;
+      height: 24px;
+      display: grid;
+      place-items: center;
+      flex: 0 0 auto;
+      border: 1px solid var(--cyan);
+      border-radius: 50%;
+      color: var(--cyan);
+      font-style: normal;
+      font-size: 12px;
+      font-weight: 900;
+    }
+    .harness .ownership-item i { border-color: var(--yellow); color: var(--yellow); }
+    .not-equals {
+      display: grid;
+      place-items: center;
+      color: #ff8168;
+      font-size: 68px;
+      font-weight: 850;
+    }
+    .ownership-caption {
+      padding: 15px 18px;
+      border-left: 3px solid var(--magenta);
+      background: #241123;
+      color: #f2d5ed;
+      font-size: 16px;
+      line-height: 1.4;
+    }
+
+    .reuse-layout {
+      display: grid;
+      grid-template-columns: minmax(210px, .72fr) 54px minmax(300px, 1fr) 54px minmax(230px, .8fr);
+      gap: 12px;
+      align-items: center;
+    }
+    .reuse-stack { display: grid; gap: 13px; }
+    .reuse-node {
+      min-height: 76px;
+      padding: 13px;
+      display: grid;
+      place-items: center;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      font-size: 15px;
+      font-weight: 750;
+      text-align: center;
+    }
+    .reuse-stack.agents .reuse-node { border-color: #197f79; }
+    .reuse-stack.tools .reuse-node { border-color: #7e6917; }
+    .reuse-server {
+      min-height: 310px;
+      padding: 24px;
+      display: grid;
+      align-content: center;
+      justify-items: center;
+      gap: 14px;
+      border: 2px solid var(--cyan);
+      border-radius: var(--radius);
+      background: #0c2927;
+      text-align: center;
+    }
+    .reuse-server .server-mark {
+      width: 78px;
+      height: 70px;
+      display: grid;
+      place-items: center;
+      border: 1px solid #31a79e;
+      border-radius: 5px;
+      background: #123b38;
+      color: var(--cyan);
+      font: 850 22px ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .reuse-server strong { font-size: 25px; }
+    .reuse-server span { max-width: 320px; color: #bce6e1; font-size: 14px; line-height: 1.45; }
+    .reuse-arrow { color: var(--cyan); font-size: 30px; font-weight: 800; text-align: center; }
+    .reuse-math {
+      padding: 16px 20px;
+      display: flex;
+      justify-content: center;
+      gap: 24px;
+      border: 1px solid var(--border);
+      background: #0d1216;
+      color: var(--muted);
+      font: 700 17px ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .reuse-math strong { color: var(--green); }
+
+    .demo-bridge {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(340px, .7fr);
+      gap: 34px;
+      align-items: center;
+    }
+    .event-flow {
+      display: grid;
+      gap: 4px;
+    }
+    .event-line {
+      min-height: 54px;
+      display: grid;
+      grid-template-columns: 18px 190px minmax(0, 1fr);
+      align-items: center;
+      gap: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .event-line i {
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: var(--cyan);
+      box-shadow: 0 0 0 2px #143b38;
+    }
+    .event-line:nth-child(2) i { background: var(--blue); box-shadow: 0 0 0 2px #18264a; }
+    .event-line:nth-child(3) i { background: var(--yellow); box-shadow: 0 0 0 2px #4b4015; }
+    .event-line:nth-child(4) i { background: var(--green); box-shadow: 0 0 0 2px #153d21; }
+    .event-line:nth-child(5) i { background: var(--magenta); box-shadow: 0 0 0 2px #46183d; }
+    .event-line code { color: #dce5ea; font-size: 13px; }
+    .event-line span { color: var(--muted); font-size: 14px; }
+    .bridge-action {
+      min-height: 330px;
+      padding: 28px;
+      display: grid;
+      align-content: center;
+      justify-items: start;
+      gap: 18px;
+      border: 1px solid #197f79;
+      border-radius: var(--radius);
+      background: #0c2524;
+    }
+    .bridge-action strong { font-size: 28px; line-height: 1.2; }
+    .bridge-action p { color: #bed6d3; font-size: 15px; line-height: 1.45; }
+    .launch-link {
+      min-height: 48px;
+      padding: 0 18px;
+      display: inline-flex;
+      align-items: center;
+      border: 1px solid #18a69c;
+      border-radius: 4px;
+      background: #0d7169;
+      color: white;
+      font-size: 14px;
+      font-weight: 800;
+      text-decoration: none;
+    }
+    .launch-link:hover { background: #0f8379; }
+
+    .page > .page-inner {
+      min-height: calc(100dvh - 208px);
+    }
+    .page.full-interaction-page > .page-inner { min-height: 0; }
+    .speaker-notes {
+      position: relative;
+      z-index: 3;
+      width: min(1436px, 100%);
+      /* Keep notes visibly outside the slide's visual zone, including pages
+         whose diagrams grow taller than the viewport at narrower widths. */
+      margin: clamp(84px, 10vh, 132px) auto 0;
+      padding: 30px 0 46px;
+      display: grid;
+      grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr);
+      gap: 52px;
+      border-top: 1px solid var(--border);
+      background: var(--bg);
+      box-shadow: 0 0 0 100vmax var(--bg);
+      clip-path: inset(0 -100vmax);
+    }
+    .speaker-notes-copy,
+    .speaker-talk-track {
+      min-width: 0;
+    }
+    .speaker-notes-label {
+      display: block;
+      margin-bottom: 9px;
+      color: var(--yellow);
+      font: 800 12px ui-monospace, SFMono-Regular, Menlo, monospace;
+      text-transform: uppercase;
+    }
+    .speaker-notes h3 {
+      margin: 0 0 12px;
+      font-size: 25px;
+      line-height: 1.24;
+    }
+    .speaker-notes p {
+      margin: 0;
+      color: #cbd6dc;
+      font-size: 16px;
+      line-height: 1.62;
+    }
+    .speaker-talk-track {
+      padding-left: 24px;
+      border-left: 3px solid var(--cyan);
+    }
+    .speaker-talk-track strong {
+      display: block;
+      margin-bottom: 10px;
+      color: var(--cyan);
+      font-size: 16px;
+    }
+    .speaker-talk-track ul {
+      margin: 0;
+      padding-left: 21px;
+      color: #cbd6dc;
+      font-size: 15px;
+      line-height: 1.55;
+    }
+    .speaker-talk-track li + li { margin-top: 8px; }
+    .speaker-talk-track li::marker { color: var(--cyan); }
+
+    .deck-footer {
+      z-index: 20;
+      min-width: 0;
+      padding: 0 26px;
+      display: grid;
+      grid-template-columns: 140px minmax(0, 1fr) 140px;
+      align-items: center;
+      gap: 18px;
+      border-top: 1px solid var(--border);
+      background: #0b1014;
+    }
+    .page-counter {
+      color: var(--muted);
+      font: 700 12px ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .progress {
+      min-width: 0;
+      display: grid;
+      grid-template-columns: repeat(15, minmax(12px, 1fr));
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .progress::-webkit-scrollbar { display: none; }
+    .progress button {
+      height: 30px;
+      min-width: 28px;
+      padding: 0 4px;
+      border: 1px solid #34414a;
+      border-radius: 4px;
+      background: var(--surface);
+      color: #93a3ac;
+      cursor: pointer;
+      font: 780 11px ui-monospace, SFMono-Regular, Menlo, monospace;
+      line-height: 1;
+      transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
+    }
+    .progress button:hover {
+      border-color: #60727d;
+      background: var(--surface-2);
+      color: var(--text);
+    }
+    .progress button.active {
+      border-color: var(--cyan);
+      background: #0b2d2a;
+      color: var(--cyan);
+      box-shadow: inset 0 -3px 0 var(--cyan);
+    }
+    .deck-controls { display: flex; justify-content: flex-end; gap: 8px; }
+    .icon-button {
+      width: 42px;
+      height: 38px;
+      display: grid;
+      place-items: center;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      font-size: 22px;
+      line-height: 1;
+    }
+    .icon-button:hover { border-color: var(--cyan); color: var(--cyan); }
+    .icon-button:disabled { cursor: default; opacity: .35; }
+
+    @media (max-width: 1050px) {
+      .page { padding: 30px 26px; }
+      h1 { font-size: 48px; }
+      h2 { font-size: 34px; }
+      .lead { font-size: 18px; }
+      .matrix-layout, .demo-bridge { grid-template-columns: 1fr; }
+      .matrix-score { min-height: 130px; grid-template-columns: auto 1fr; align-items: center; gap: 18px; }
+      .matrix-score span, .matrix-score code { margin-top: 0; }
+      .burden-map { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .before-after { grid-template-columns: 1fr; }
+      .architecture-arrow { min-height: 35px; transform: rotate(90deg); }
+      .ownership-layout { grid-template-columns: 1fr; }
+      .not-equals { min-height: 45px; font-size: 45px; }
+      .reuse-layout { grid-template-columns: minmax(170px, .8fr) 35px minmax(260px, 1fr) 35px minmax(190px, .8fr); }
+    }
+
+    @media (max-width: 760px) {
+      body { overflow: auto; }
+      .deck-shell { min-height: 100vh; height: auto; grid-template-rows: 58px minmax(calc(100vh - 116px), auto) 58px; }
+      .deck-header { padding: 0 14px; }
+      .brand-topic { display: none; }
+      .brand-name { font-size: 13px; }
+      .back-link { font-size: 12px; }
+      .deck { min-height: calc(100vh - 116px); }
+      .page { position: relative; min-height: calc(100vh - 116px); padding: 28px 16px; }
+      .page:not(.active) { display: none; }
+      .page-inner { align-content: start; gap: 22px; }
+      .page > .page-inner { min-height: calc(100vh - 172px); }
+      h1 { font-size: 38px; }
+      h2 { font-size: 30px; }
+      .lead { font-size: 17px; }
+      .hero {
+        background-position: center bottom 18px;
+        background-size: min(92vw, 620px) auto;
+      }
+      .hero::after { background: rgba(4, 8, 11, .52); }
+      .hero .page-inner {
+        padding-top: 4vh;
+        padding-bottom: clamp(220px, 56vw, 350px);
+      }
+      .hero-copy { width: 100%; }
+      .simple-path { grid-template-columns: 1fr; }
+      .registry-discovery-flow { grid-template-columns: 1fr; }
+      .registry-server-stack,
+      .host-effective-registry,
+      .model-selection { min-height: 0; }
+      .discovery-registry-page .page-inner { align-content: start; }
+      .registry-protocol-arrow { transform: rotate(90deg); }
+      .registry-route-back { grid-template-columns: 1fr; }
+      .path-arrow { width: 2px; height: 42px; margin: 0 auto; }
+      .path-arrow::after {
+        right: -5px;
+        top: auto;
+        bottom: -1px;
+        border-top: 9px solid var(--cyan);
+        border-right: 6px solid transparent;
+        border-bottom: 0;
+        border-left: 6px solid transparent;
+      }
+      .code-heading { align-items: flex-start; flex-direction: column; justify-content: center; padding-top: 8px; padding-bottom: 8px; }
+      .adapter-matrix { grid-template-columns: 74px repeat(5, minmax(62px, 1fr)); overflow-x: auto; }
+      .chapter-heading { grid-template-columns: 42px minmax(0, 1fr); gap: 12px; }
+      .chapter-number { width: 42px; height: 42px; font-size: 15px; }
+      .chapter-heading h3 { font-size: 22px; }
+      .scene-label { display: none; }
+      .scene-caption { grid-template-columns: 1fr; }
+      .scene-fact { border-right: 0; border-bottom: 1px solid var(--border); }
+      .scene-fact:last-child { border-bottom: 0; }
+      .protocol-version-note { grid-template-columns: 1fr; gap: 5px; }
+      .transport-common { grid-template-columns: 1fr; gap: 5px; }
+      .interaction-version-banner { grid-template-columns: 1fr; gap: 5px; }
+      .interaction-caption { grid-template-columns: 1fr; }
+      .interaction-caption span { border-right: 0; border-bottom: 1px solid var(--border); }
+      .interaction-caption span:last-child { border-bottom: 0; }
+      .burden-map { grid-template-columns: 1fr; }
+      .mini-tangle { grid-template-columns: 78px 1fr 78px; }
+      .mcp-topology { grid-template-columns: 1fr; height: auto; }
+      .rail-arrow { transform: rotate(90deg); }
+      .architecture-caption { grid-template-columns: 1fr; }
+      .architecture-caption span { border-right: 0; border-bottom: 1px solid var(--border); }
+      .architecture-caption span:last-child { border-bottom: 0; }
+      .primitive-card-grid, .capability-explainer { grid-template-columns: 1fr; }
+      .primitive-card { min-height: 0; }
+      .capability-wire { border-right: 0; border-bottom: 1px solid var(--border); }
+      .capability-fact { grid-template-columns: 1fr; gap: 4px; }
+      .primitive-demo-focus { grid-template-columns: 1fr; gap: 5px; }
+      .jira-anatomy-visual { min-width: 0; grid-template-columns: 1fr; }
+      .anatomy-client, .jira-backend, .mcp-server-anatomy { min-height: 0; }
+      .anatomy-arrow { min-height: 40px; transform: rotate(90deg); }
+      .server-layer-grid { grid-template-columns: 1fr; }
+      .jira-dynamic-strip { grid-template-columns: 1fr; }
+      .jira-dynamic-flow { align-items: flex-start; flex-direction: column; }
+      .jira-dynamic-flow b { margin-left: 14px; transform: rotate(90deg); }
+      .reuse-layout { grid-template-columns: 1fr; }
+      .reuse-arrow { transform: rotate(90deg); }
+      .event-line { grid-template-columns: 16px minmax(120px, .7fr) minmax(0, 1fr); }
+      .speaker-notes {
+        margin-top: 72px;
+        padding: 26px 0 38px;
+        grid-template-columns: 1fr;
+        gap: 24px;
+      }
+      .speaker-talk-track { padding-left: 18px; }
+      .deck-footer { position: sticky; bottom: 0; padding: 0 14px; grid-template-columns: 64px minmax(0, 1fr) 96px; gap: 10px; }
+      .progress {
+        display: flex;
+        gap: 4px;
+        overflow-x: auto;
+        scrollbar-width: none;
+      }
+      .progress::-webkit-scrollbar { display: none; }
+      .progress button { flex: 0 0 30px; }
+      .icon-button { width: 40px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="deck-shell">
+    <header class="deck-header">
+      <div class="brand">
+        <span class="brand-mark">MCP</span>
+        <span class="brand-name">Architecture Briefing</span>
+        <span class="brand-topic">The integration problem behind the protocol</span>
+      </div>
+      <a class="back-link" href="/">Live protocol lab</a>
+    </header>
+
+    <main class="deck" aria-live="polite">
+      <section class="page hero active" data-title="Why MCP exists" aria-hidden="false">
+        <div class="page-inner">
+          <div class="hero-copy">
+            <span class="page-label">The architecture problem</span>
+            <h1>Why <span class="accent">MCP</span> exists</h1>
+            <p class="lead">Tool calling works quickly for one agent and one API. The difficulty appears when every agent must understand every tool in its own way.</p>
+            <div class="hero-kicker"><i></i><span>From custom wiring to a shared protocol</span></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="page single-call-page" data-title="One integration" aria-hidden="true">
+        <div class="page-inner">
+          <div>
+            <span class="page-label">Start small</span>
+            <h2>One integration is simple.</h2>
+            <p class="lead">The harness describes a function, the model proposes arguments, and application code invokes an API.</p>
+          </div>
+          <div class="simple-path" role="img" aria-label="Model, custom harness adapter, and shipping API connected in sequence">
+            <div class="system-node focus">
+              <span class="node-icon">LLM</span>
+              <strong>Model</strong>
+              <span>Returns a structured tool proposal</span>
+            </div>
+            <div class="path-arrow"></div>
+            <div class="system-node">
+              <span class="node-icon">PY</span>
+              <strong>Harness adapter</strong>
+              <span>Own schema, validation, dispatch, errors, and telemetry</span>
+            </div>
+            <div class="path-arrow"></div>
+            <div class="system-node api">
+              <span class="node-icon">HTTP</span>
+              <strong>Shipping API</strong>
+              <span>Application-specific endpoint and contract</span>
+            </div>
+          </div>
+          <div class="adapter-code">
+            <div class="code-heading">
+              <strong>What the custom adapter actually contains</strong>
+              <span>simplified Python · one tool</span>
+            </div>
+            <pre><code><span class="code-comment code-schema"># 1. Describe this API as a function the model can select.</span>
+SHIPPING_TOOL = {"name": "shipping_quote",
+  "parameters": {"type": "object",
+    "properties": {"sku": {"type": "string"},
+                   "destination": {"type": "string"}},
+    "required": ["sku", "destination"]}}
+<span class="code-comment code-dispatch"># 2. Parse, validate, and dispatch the model's proposal.</span>
+proposal = ollama_response["message"]["tool_calls"][0]["function"]
+args = validate(proposal["arguments"], SHIPPING_TOOL["parameters"])
+<span class="code-comment code-http"># 3. Translate it into this tool's HTTP contract and propagate tracing.</span>
+with tracer.start_as_current_span("tool.api shipping_quote"):
+    headers = {}
+    propagate.inject(headers)
+    result = httpx.post(
+        "http://shipping-api/v1/shipping/quote",
+        json=args, headers=headers, timeout=5).json()
+<span class="code-comment code-observe"># 4. Return the API result to the ReAct loop as an observation.</span>
+messages.append({"role": "tool", "name": "shipping_quote",
+                 "content": json.dumps(result)})</code></pre>
+          </div>
+          <p class="single-caption"><strong class="success">This block is the adapter.</strong> It is valid tool calling without MCP, but the harness owns and repeats this integration code for every different tool contract.</p>
+        </div>
+      </section>
+
+      <section class="page" data-title="N by M" aria-hidden="true">
+        <div class="page-inner">
+          <div>
+            <span class="page-label">Scale changes the problem</span>
+            <h2>The architecture becomes <span class="danger">N × M</span>.</h2>
+            <p class="lead">Each agent or host repeats integration work for each API, data source, and operational tool.</p>
+          </div>
+          <div class="matrix-layout">
+            <div class="adapter-matrix" role="img" aria-label="Four agents by five tools requiring twenty custom connectors">
+              <div class="matrix-corner">HOST × TOOL</div>
+              <div class="matrix-tool">Git</div>
+              <div class="matrix-tool">K8s</div>
+              <div class="matrix-tool">DB</div>
+              <div class="matrix-tool">Docs</div>
+              <div class="matrix-tool">Tickets</div>
+
+              <div class="matrix-agent">IDE agent</div>
+              <div class="adapter-cell">connector</div><div class="adapter-cell">connector</div><div class="adapter-cell">connector</div><div class="adapter-cell">connector</div><div class="adapter-cell">connector</div>
+              <div class="matrix-agent">Ops agent</div>
+              <div class="adapter-cell">connector</div><div class="adapter-cell">connector</div><div class="adapter-cell">connector</div><div class="adapter-cell">connector</div><div class="adapter-cell">connector</div>
+              <div class="matrix-agent">Chat agent</div>
+              <div class="adapter-cell">connector</div><div class="adapter-cell">connector</div><div class="adapter-cell">connector</div><div class="adapter-cell">connector</div><div class="adapter-cell">connector</div>
+              <div class="matrix-agent">CI agent</div>
+              <div class="adapter-cell">connector</div><div class="adapter-cell">connector</div><div class="adapter-cell">connector</div><div class="adapter-cell">connector</div><div class="adapter-cell">connector</div>
+            </div>
+            <div class="matrix-score">
+              <strong>20</strong>
+              <span>integration implementations for only four hosts and five tools</span>
+              <code>growth = hosts × tools</code>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="page" data-title="Hidden burden" aria-hidden="true">
+        <div class="page-inner">
+          <div>
+            <span class="page-label">The hidden workload</span>
+            <h2>Every adapter becomes a small protocol.</h2>
+            <p class="lead">The HTTP call is rarely the hard part. Each connector accumulates the same surrounding responsibilities.</p>
+          </div>
+          <div class="burden-map">
+            <article class="burden"><b>{}</b><div><h3>Schema</h3><p>How capabilities and arguments are described to the model.</p></div></article>
+            <article class="burden"><b>V</b><div><h3>Validation</h3><p>How malformed or unsafe model output is rejected.</p></div></article>
+            <article class="burden"><b>↔</b><div><h3>Transport</h3><p>HTTP, subprocess, streaming, retries, and timeouts.</p></div></article>
+            <article class="burden"><b>!</b><div><h3>Errors</h3><p>How failures become observations the model can reason about.</p></div></article>
+            <article class="burden"><b>⊘</b><div><h3>Policy</h3><p>Credentials, approval, isolation, and authorization boundaries.</p></div></article>
+            <article class="burden"><b>OT</b><div><h3>Telemetry</h3><p>Correlation across model, harness, network, and tool execution.</p></div></article>
+          </div>
+          <p class="burden-summary"><strong>Result:</strong> duplicate code, inconsistent semantics, uneven security, and connectors that cannot move cleanly between agent hosts.</p>
+        </div>
+      </section>
+
+      <section class="page" data-title="Shared contract" aria-hidden="true">
+        <div class="page-inner">
+          <div>
+            <span class="page-label">The protocol boundary</span>
+            <h2>MCP introduces a shared contract.</h2>
+            <p class="lead">Hosts implement an MCP client. Tool providers expose MCP servers. Both sides can evolve without learning each other’s private adapter code.</p>
+          </div>
+          <div class="before-after">
+            <div class="architecture before">
+              <div class="architecture-header"><strong class="danger">Before</strong><span>9 pairwise connectors</span></div>
+              <div class="mini-tangle">
+                <div class="mini-stack">
+                  <div class="mini-node">IDE agent</div>
+                  <div class="mini-node">Ops agent</div>
+                  <div class="mini-node">Chat agent</div>
+                </div>
+                <div class="wire-chaos" role="img" aria-label="Nine independent host-to-tool connectors">
+                  <span>IDE → Git</span>
+                  <span>IDE → K8s</span>
+                  <span>IDE → Docs</span>
+                  <span>Ops → Git</span>
+                  <span>Ops → K8s</span>
+                  <span>Ops → Docs</span>
+                  <span>Chat → Git</span>
+                  <span>Chat → K8s</span>
+                  <span>Chat → Docs</span>
+                </div>
+                <div class="mini-stack">
+                  <div class="mini-node">Git</div>
+                  <div class="mini-node">K8s</div>
+                  <div class="mini-node">Docs</div>
+                </div>
+              </div>
+            </div>
+            <div class="architecture-arrow">→</div>
+            <div class="architecture after">
+              <div class="architecture-header"><strong class="accent">With MCP</strong><span>One protocol boundary</span></div>
+              <div class="mcp-topology">
+                <div class="topology-column clients">
+                  <div class="topology-node">IDE host</div>
+                  <div class="topology-node">Ops host</div>
+                  <div class="topology-node">Chat host</div>
+                </div>
+                <div class="rail-arrow">→</div>
+                <div class="protocol-rail"><div><strong>MCP</strong><span>discovery<br>schemas<br>invocation<br>results</span></div></div>
+                <div class="rail-arrow">→</div>
+                <div class="topology-column servers">
+                  <div class="topology-node">Git server</div>
+                  <div class="topology-node">K8s server</div>
+                  <div class="topology-node">Docs server</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="page architecture-visual-page" data-title="Where MCP sits" aria-hidden="true">
+        <div class="page-inner">
+          <div class="architecture-visual-intro">
+            <span class="page-label">The complete call path</span>
+            <h2>MCP is the shared middle layer.</h2>
+            <p class="lead">One Host. One Client per Server. One protocol across many real systems.</p>
+          </div>
+
+          <figure class="architecture-figure">
+            <div class="architecture-scene-wrap">
+              <div class="architecture-scene">
+                <img src="/static/assets/mcp-architecture-landscape-v4.png" alt="A developer agent host containing three MCP clients whose upper arrows connect continuously into a shared protocol conduit, followed by three MCP servers and long backend-native protocol pipes connecting to compact issue tracking, PostgreSQL, and Kubernetes systems beyond the MCP boundary">
+
+                <div class="architecture-label host-label">MCP Host<span>AI application · agent runtime</span></div>
+                <div class="architecture-label clients-label">3 × MCP Client<span>one client per server</span></div>
+                <div class="architecture-label protocol-label">MCP Protocol<span>JSON-RPC 2.0 · stdio or Streamable HTTP</span></div>
+                <div class="architecture-label servers-label">3 × MCP Server<span>context and capabilities</span></div>
+                <div class="architecture-label external-label">Outside MCP<span>real APIs and data sources</span></div>
+
+                <div class="architecture-label server-lane-label jira-server-label">Jira MCP Server</div>
+                <div class="architecture-label server-lane-label postgres-server-label">PostgreSQL MCP Server</div>
+                <div class="architecture-label server-lane-label kubernetes-server-label">Kubernetes MCP Server</div>
+
+                <div class="architecture-label backend-label jira-backend-label">Jira Cloud<span>REST API · issues · projects</span></div>
+                <div class="architecture-label backend-label postgres-backend-label">PostgreSQL<span>database · tables · rows</span></div>
+                <div class="architecture-label backend-label kubernetes-backend-label">Kubernetes<span>API server · pods · events</span></div>
+
+                <div class="backend-protocol-label jira-protocol-label">HTTP</div>
+                <div class="backend-protocol-label postgres-protocol-label">TCP/TLS</div>
+                <div class="backend-protocol-label kubernetes-protocol-label">HTTP</div>
+
+                <div class="architecture-label primitive-label">Tools · Resources · Prompts<span>standard primitives flowing over each connection</span></div>
+                <div class="boundary-marker">MCP boundary</div>
+              </div>
+            </div>
+            <figcaption class="architecture-caption">
+              <span><strong>Host owns</strong> model, ReAct loop, context, policy, and consent.</span>
+              <span><strong>Server owns</strong> backend-specific authentication, API calls, and result mapping.</span>
+              <span><strong>Boundary</strong> Jira issues, database rows, and pods are backend data, not the MCP Resources primitive.</span>
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="page primitives-page" data-title="MCP primitives" aria-hidden="true">
+        <div class="page-inner">
+          <div>
+            <span class="page-label">The server capability surface</span>
+            <h2>Three primitives. <span class="accent">Three different jobs.</span></h2>
+            <p class="lead">An MCP server can expose actions, contextual data, and reusable workflows. Discovery says which protocol families it supports; each family’s catalog says what is actually available.</p>
+          </div>
+
+          <div class="primitive-card-grid">
+            <article class="primitive-card tools">
+              <header><h3>Tools</h3><span class="primitive-kind">Act or query</span></header>
+              <p>Schema-defined operations that can call APIs, change systems, or retrieve computed information.</p>
+              <div class="primitive-owner"><strong>Control:</strong> model proposes · harness governs</div>
+              <div class="primitive-methods"><code>tools/list</code><code>tools/call</code></div>
+            </article>
+
+            <article class="primitive-card resources">
+              <header><h3>Resources</h3><span class="primitive-kind">Supply context</span></header>
+              <p>Readable data identified by URI, such as files, schemas, documentation, or records.</p>
+              <div class="primitive-owner"><strong>Control:</strong> application selects and reads</div>
+              <div class="primitive-methods"><code>resources/list</code><code>resources/read</code></div>
+            </article>
+
+            <article class="primitive-card prompts">
+              <header><h3>Prompts</h3><span class="primitive-kind">Guide workflow</span></header>
+              <p>Reusable, parameterized message templates that package domain-specific interaction patterns.</p>
+              <div class="primitive-owner"><strong>Control:</strong> user explicitly invokes</div>
+              <div class="primitive-methods"><code>prompts/list</code><code>prompts/get</code></div>
+            </article>
+          </div>
+
+          <div class="capability-explainer">
+            <div class="capability-wire">
+              <strong>server/discover · capabilities</strong>
+              <pre>{
+  "prompts":  { "listChanged": true },
+  "resources": {
+    "listChanged": true,
+    "subscribe": true
+  },
+  "tools":    { "listChanged": true }
+}</pre>
+            </div>
+            <div class="capability-meanings">
+              <div class="capability-fact"><code>primitive present</code><span>The server supports that protocol family. Its current <code>*/list</code> result may still be empty.</span></div>
+              <div class="capability-fact"><code>listChanged: true</code><span>The client can listen for catalog invalidation, then repeat the matching <code>*/list</code> request.</span></div>
+              <div class="capability-fact"><code>resources.subscribe</code><span>The server supports updates for individual resources; final 2026 delivers change events through <code>subscriptions/listen</code>.</span></div>
+            </div>
+          </div>
+
+          <div class="primitive-demo-focus">
+            <strong>This live lab exercises Tools</strong>
+            <span>The server registers and invokes <code>list_workloads</code> and <code>get_pod_status</code>. Resources and Prompts are advertised by the SDK but are not used in the walkthrough.</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="page server-tool-page" data-title="Servers and dynamic tools" aria-hidden="true">
+        <div class="page-inner">
+          <div>
+            <span class="page-label">Anatomy of an MCP server</span>
+            <h2>A Jira MCP server <span class="accent">owns the protocol boundary.</span></h2>
+            <p class="lead">The server speaks MCP, publishes a dynamic tool catalog, enforces access controls, and maps approved calls to Jira’s native API.</p>
+          </div>
+
+          <div class="jira-anatomy-scroll">
+            <div class="jira-anatomy-visual" role="img" aria-label="An MCP client connects to a Jira MCP server containing a protocol surface, a dynamic Jira tools capability, and access controls; the server then calls Jira Cloud through its REST API">
+              <section class="anatomy-client">
+                <strong>MCP client</strong>
+                <span>One client per server, within this host</span>
+                <code>tools/list<br>tools/call</code>
+              </section>
+
+              <div class="anatomy-arrow" aria-hidden="true">→</div>
+
+              <section class="mcp-server-anatomy">
+                <header class="server-anatomy-header">
+                  <div>
+                    <span class="server-anatomy-mark">MCP</span>
+                    <strong>Jira MCP Server</strong>
+                  </div>
+                  <code>one program / service endpoint</code>
+                </header>
+
+                <div class="server-layer-grid">
+                  <section class="server-layer protocol">
+                    <span class="layer-label">01 · Protocol surface</span>
+                    <h3>Speaks MCP</h3>
+                    <div class="protocol-methods">
+                      <code>server/discover</code>
+                      <code>tools/list</code>
+                      <code>tools/call</code>
+                      <code>subscriptions/listen</code>
+                    </div>
+                  </section>
+
+                  <section class="server-layer registry">
+                    <span class="layer-label">02 · Tools capability</span>
+                    <h3>Dynamic Jira tools</h3>
+                    <div class="jira-tool-list">
+                      <code>search_issues</code>
+                      <code>get_issue</code>
+                      <code>create_issue</code>
+                      <code>transition_issue</code>
+                      <code>add_comment</code>
+                      <code>link_issues</code>
+                    </div>
+                    <p class="registry-note">Illustrative names. Each tool has a server-unique name, description, and input JSON Schema. The set may change over time.</p>
+                  </section>
+
+                  <section class="server-layer execution">
+                    <span class="layer-label">03 · Typical implementation</span>
+                    <h3>Validates and executes</h3>
+                    <div class="execution-steps">
+                      <span>validate arguments</span>
+                      <span>enforce access controls</span>
+                      <span>dispatch handler</span>
+                      <span>map errors and results</span>
+                    </div>
+                  </section>
+                </div>
+              </section>
+
+              <div class="anatomy-arrow" aria-hidden="true">→</div>
+
+              <section class="jira-backend">
+                <strong>Jira Cloud</strong>
+                <span>Outside the MCP boundary</span>
+                <code>Jira REST API<br>backend credentials</code>
+                <div class="backend-objects">
+                  <span>issues and projects</span>
+                  <span>comments and links</span>
+                  <span>statuses and workflows</span>
+                </div>
+              </section>
+            </div>
+          </div>
+
+          <div class="jira-dynamic-strip">
+            <strong>Dynamic catalog · no host reconfiguration</strong>
+            <div class="jira-dynamic-flow">
+              <span>server adds / removes / updates a tool</span><b>→</b>
+              <span>notifications/tools/list_changed (opt-in) or ttlMs expiry</span><b>→</b>
+              <span>client repeats tools/list</span><b>→</b>
+              <span>host refreshes model-visible tools</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="page discovery-registry-page" data-title="Discovery and routing" aria-hidden="true">
+        <div class="page-inner">
+          <div>
+            <span class="page-label">What the host still maintains</span>
+            <h2>MCP supplies tools; the host builds the <span class="accent">effective catalog</span>.</h2>
+            <p class="lead">MCP standardizes discovery and invocation. The agent host still decides which discovered tools reach the model and remembers which MCP client can execute each one.</p>
+          </div>
+
+          <div class="registry-discovery-flow">
+            <div class="registry-server-stack" aria-label="Connected MCP servers">
+              <div class="registry-server">
+                <strong>Jira MCP server</strong>
+                <span>search_issues</span>
+              </div>
+              <div class="registry-server">
+                <strong>PostgreSQL MCP server</strong>
+                <span>query_database</span>
+              </div>
+              <div class="registry-server">
+                <strong>Kubernetes MCP server</strong>
+                <span>list_pods</span>
+              </div>
+            </div>
+
+            <div class="registry-protocol-arrow" aria-label="Tools are discovered with tools list">
+              <strong>tools/list</strong>
+              <span aria-hidden="true">→</span>
+            </div>
+
+            <section class="host-effective-registry">
+              <h3>Host: effective tool catalog</h3>
+              <div class="registry-tool-row">
+                <code>search_issues</code>
+                <span>Jira client</span>
+              </div>
+              <div class="registry-tool-row">
+                <code>query_database</code>
+                <span>PostgreSQL client</span>
+              </div>
+              <div class="registry-tool-row">
+                <code>list_pods</code>
+                <span>Kubernetes client</span>
+              </div>
+              <p>The host can filter this catalog by user, policy, agent, and task before sending definitions to the model.</p>
+            </section>
+
+            <div class="registry-protocol-arrow" aria-label="Tool definitions are sent to the model">
+              <strong>definitions</strong>
+              <span aria-hidden="true">→</span>
+            </div>
+
+            <section class="model-selection">
+              <h3>LLM selects a tool</h3>
+              <p>The model returns a tool identity and structured arguments. It does not connect to the MCP server itself.</p>
+              <div class="selected-call">query_database({
+  "service": "payments"
+})</div>
+            </section>
+          </div>
+
+          <div class="registry-route-back">
+            <strong>Execution route</strong>
+            <span>Host resolves <code>query_database</code> → owning PostgreSQL MCP client → sends <code>tools/call</code> → adds the result to the agent loop.</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="page transport-page" data-title="Transport choices" aria-hidden="true">
+        <div class="page-inner">
+          <div class="transport-intro">
+            <span class="page-label">Same protocol, different boundary</span>
+            <h2><span class="accent">stdio</span> and <span class="warning">Streamable HTTP</span> are transports.</h2>
+            <p class="lead">They carry MCP messages across different operational boundaries. Streamable HTTP can cross an external boundary or stay entirely inside one cluster.</p>
+          </div>
+
+          <div class="protocol-version-note" role="note">
+            <strong>Version context</strong>
+            <span>These placements apply to both versions. The round-robin replicas in 02 and 03 show the stateless <code>2026-07-28</code> protocol; a sessionful <code>2025-11-25</code> server may require affinity or shared session state.</span>
+          </div>
+
+          <section class="transport-chapter local-chapter" aria-labelledby="stdio-heading">
+            <div class="chapter-heading">
+              <span class="chapter-number">01</span>
+              <div>
+                <h3 id="stdio-heading"><span class="accent">stdio:</span> both processes live inside one machine</h3>
+                <p>The host's MCP client starts the MCP server as a subprocess and exchanges JSON-RPC through operating-system pipes.</p>
+              </div>
+            </div>
+            <figure class="transport-figure">
+              <div class="scene stdio-scene">
+                <img src="/static/assets/mcp-stdio-local.png" alt="Cutaway laptop containing an MCP host with a client and a locally launched MCP server process connected through standard input and output pipes">
+                <div class="scene-label stdio-client">MCP host process<span>Agent + MCP client</span></div>
+                <div class="scene-label stdio-server">MCP server process<span>launched by the MCP client</span></div>
+                <div class="scene-label stdio-pipes">stdin →<br>← stdout<span>local IPC · no port</span></div>
+                <div class="scene-label machine-boundary">One local runtime<span>same machine or container</span></div>
+              </div>
+              <figcaption class="scene-caption">
+                <div class="scene-fact"><strong>Where it fits</strong><span>IDE extensions, desktop agents, local Git/files, packaged CLI tools.</span></div>
+                <div class="scene-fact"><strong>Lifecycle</strong><span>The MCP client launches the server subprocess; the host owns its lifecycle.</span></div>
+                <div class="scene-fact"><strong>Wire</strong><span>Newline-delimited JSON-RPC over stdin and stdout. No network listener.</span></div>
+              </figcaption>
+            </figure>
+          </section>
+
+          <section class="transport-chapter remote-chapter" aria-labelledby="http-heading">
+            <div class="chapter-heading">
+              <span class="chapter-number">02</span>
+              <div>
+                <h3 id="http-heading"><span class="warning">Streamable HTTP:</span> the request leaves the client environment</h3>
+                <p>The MCP server is a separately deployed service reached across a network boundary.</p>
+              </div>
+            </div>
+            <figure class="transport-figure">
+              <div class="scene remote-scene">
+                <img src="/static/assets/mcp-streamable-http-remote.png" alt="Agent environment sending HTTP traffic across a network to a remote Kubernetes cluster with three MCP server replicas">
+                <div class="scene-label http-client">Client environment<span>laptop, server, or Agent Pod</span></div>
+                <div class="scene-label http-path">POST /mcp →<span>TLS · optional auth · OTel context</span></div>
+                <div class="scene-label http-service">Kubernetes Service<span>platform routing<br>load balancing</span></div>
+                <div class="scene-label http-replicas">MCP server replicas<span>stateless · independently scaled</span></div>
+                <div class="scene-label remote-boundary">Remote boundary<span>cluster or service environment</span></div>
+              </div>
+              <figcaption class="scene-caption">
+                <div class="scene-fact"><strong>Where it fits</strong><span>Shared capabilities, Kubernetes deployments, remote APIs, multiple clients.</span></div>
+                <div class="scene-fact"><strong>Routing</strong><span>The stateless protocol supports ordinary round-robin; sessionful servers may need affinity or shared state.</span></div>
+                <div class="scene-fact"><strong>Wire</strong><span>POST carries MCP messages and returns JSON or SSE; stable 2025-11-25 also permits GET-based SSE.</span></div>
+              </figcaption>
+            </figure>
+          </section>
+
+          <section class="transport-chapter in-cluster-chapter" aria-labelledby="in-cluster-heading">
+            <div class="chapter-heading">
+              <span class="chapter-number">03</span>
+              <div>
+                <h3 id="in-cluster-heading"><span class="success">Streamable HTTP:</span> a browser reaches an Agent that calls MCP in-cluster</h3>
+                <p>HTTPS ingress reaches the Agent Deployment; the Agent then calls the MCP ClusterIP Service without leaving Kubernetes.</p>
+              </div>
+            </div>
+            <figure class="transport-figure">
+              <div class="scene in-cluster-scene">
+                <img src="/static/assets/mcp-streamable-http-in-cluster-v2.png" alt="Laptop browser outside Kubernetes sending HTTPS through the cluster boundary to a two-pod Agent Deployment, which calls a ClusterIP Service connected to a three-pod MCP Server Deployment">
+                <div class="scene-label cluster-browser">Laptop browser<span>user starts the agent request</span></div>
+                <div class="scene-label cluster-entry">Application HTTPS →<span>Ingress · not MCP</span></div>
+                <div class="scene-label cluster-agent">Agent Deployment<span>2 Pods · one MCP client per Pod</span></div>
+                <div class="scene-label cluster-mcp">MCP Server Deployment<span>3 stateless replicas</span></div>
+                <div class="scene-label cluster-http-path">MCP POST /mcp →<span>Streamable HTTP · OTel context</span></div>
+                <div class="scene-label cluster-boundary">One Kubernetes cluster<span>Ingress ends at the Agent</span></div>
+              </div>
+              <figcaption class="scene-caption">
+                <div class="scene-fact"><strong>Entry</strong><span>The browser reaches the Agent through an externally exposed HTTPS endpoint.</span></div>
+                <div class="scene-fact"><strong>MCP routing</strong><span>The Agent resolves the ClusterIP through Kubernetes DNS; this platform routing is not part of MCP.</span></div>
+                <div class="scene-fact"><strong>Observability</strong><span>The demo propagates OpenTelemetry context across the internal MCP HTTP hop.</span></div>
+              </figcaption>
+            </figure>
+          </section>
+
+          <div class="transport-common">
+            <strong>What stays the same</strong>
+            <span>Within one negotiated MCP version, tool schemas, <code>tools/list</code>, <code>tools/call</code>, and JSON-RPC semantics are transport-independent. Placement changes routing and operations, not the tool contract.</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="page full-interaction-page" data-title="Full agent loop" aria-hidden="true">
+        <div class="page-inner">
+          <div class="interaction-intro">
+            <span class="page-label">One turn, every boundary</span>
+            <h2>The <span class="warning">harness</span> connects model reasoning to <span class="success">MCP execution</span>.</h2>
+            <p class="lead">The model proposes. The harness validates and routes. The MCP server executes against the real backend. Then the observation returns to the model for the next decision.</p>
+          </div>
+
+          <div class="interaction-version-banner" role="note">
+            <strong>MCP 2026-07-28</strong>
+            <span>No <code>initialize</code> handshake and no protocol session ID. Every MCP request is self-contained; <code>server/discover</code> is optional, list results are cacheable, and any request can reach any stateless replica.</span>
+          </div>
+
+          <figure class="full-interaction-figure" aria-label="Full interaction sequence among the user, agent harness, AI model, MCP server, and Kubernetes API">
+            <div class="interaction-stage">
+              <div class="interaction-actors">
+                <div class="interaction-actor"><i></i><strong>User</strong><span>intent · consent</span></div>
+                <div class="interaction-actor"><i></i><strong>Agent Harness</strong><span>host · MCP client · ReAct loop</span></div>
+                <div class="interaction-actor"><i></i><strong>AI Model</strong><span>reasoning · tool proposal</span></div>
+                <div class="interaction-actor"><i></i><strong>MCP Server</strong><span>stateless protocol endpoint</span></div>
+                <div class="interaction-actor"><i></i><strong>Kubernetes API</strong><span>real backend system</span></div>
+              </div>
+
+              <div class="interaction-body">
+                <div class="interaction-lifelines" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+
+                <section class="interaction-phase-block discover-phase" aria-label="Discovery and catalog setup">
+                  <div class="interaction-phase-title">A · discover once, then cache</div>
+                  <div class="interaction-row">
+                    <div class="interaction-message mcp forward" style="--left:30%; --right:70%;"><span class="interaction-copy"><b>01</b><code>server/discover</code> + per-request <code>_meta</code> <em>(optional)</em></span></div>
+                  </div>
+                  <div class="interaction-row">
+                    <div class="interaction-message mcp reverse" style="--left:30%; --right:70%;"><span class="interaction-copy"><b>02</b>versions · capabilities · server identity · <code>ttlMs</code></span></div>
+                  </div>
+                  <div class="interaction-row">
+                    <div class="interaction-message mcp forward" style="--left:30%; --right:70%;"><span class="interaction-copy"><b>03</b><code>tools/list</code> · deterministic catalog</span></div>
+                  </div>
+                  <div class="interaction-row">
+                    <div class="interaction-message mcp reverse" style="--left:30%; --right:70%;"><span class="interaction-copy"><b>04</b>names · descriptions · JSON Schemas · cache hints</span></div>
+                  </div>
+                  <div class="interaction-self-row">
+                    <div class="interaction-self"><strong>Harness builds the effective catalog</strong>Policy filters tools and records tool → owning MCP client routes.</div>
+                  </div>
+                </section>
+
+                <section class="interaction-phase-block reason-phase" aria-label="User request and model reasoning">
+                  <div class="interaction-phase-title">B · reason inside the agent loop</div>
+                  <div class="interaction-row">
+                    <div class="interaction-message forward" style="--left:10%; --right:30%;"><span class="interaction-copy"><b>05</b>“Inspect the demo cluster”</span></div>
+                  </div>
+                  <div class="interaction-row">
+                    <div class="interaction-message model forward" style="--left:30%; --right:50%;"><span class="interaction-copy"><b>06</b>messages + allowed tool schemas</span></div>
+                  </div>
+                  <div class="interaction-row">
+                    <div class="interaction-message model reverse" style="--left:30%; --right:50%;"><span class="interaction-copy"><b>07</b>propose <code>list_workloads({})</code> <em>· not MCP</em></span></div>
+                  </div>
+                  <div class="interaction-self-row">
+                    <div class="interaction-self"><strong>Harness governs the proposal</strong>Resolve owner · validate schema · enforce policy/approval · check budget.</div>
+                  </div>
+                </section>
+
+                <section class="interaction-phase-block act-phase" aria-label="MCP execution and model observation">
+                  <div class="interaction-phase-title">C · execute, observe, decide</div>
+                  <div class="interaction-row">
+                    <div class="interaction-message mcp forward" style="--left:30%; --right:70%;"><span class="interaction-copy"><b>08</b><code>POST /mcp · tools/call</code> · <code>Mcp-Method</code> + <code>Mcp-Name</code> + trace</span></div>
+                  </div>
+                  <div class="interaction-row">
+                    <div class="interaction-message backend forward" style="--left:70%; --right:90%;"><span class="interaction-copy"><b>09</b>Kubernetes API request</span></div>
+                  </div>
+                  <div class="interaction-row">
+                    <div class="interaction-message backend reverse" style="--left:70%; --right:90%;"><span class="interaction-copy"><b>10</b>workloads / Pod status</span></div>
+                  </div>
+                  <div class="interaction-row">
+                    <div class="interaction-message mcp reverse" style="--left:30%; --right:70%;"><span class="interaction-copy"><b>11</b><code>resultType: complete</code> · <code>content</code> + <code>structuredContent</code></span></div>
+                  </div>
+                  <div class="interaction-row">
+                    <div class="interaction-message model forward" style="--left:30%; --right:50%;"><span class="interaction-copy"><b>12</b>append tool result as the next observation</span></div>
+                  </div>
+                  <div class="interaction-row">
+                    <div class="interaction-message model reverse" style="--left:30%; --right:50%;"><span class="interaction-copy"><b>13</b>final answer—or another tool proposal ↻</span></div>
+                  </div>
+                  <div class="interaction-row">
+                    <div class="interaction-message reverse" style="--left:10%; --right:30%;"><span class="interaction-copy"><b>14</b>render the grounded answer</span></div>
+                  </div>
+                </section>
+
+                <section class="mrtr-strip" aria-label="Optional multi round-trip request branch">
+                  <div class="mrtr-heading"><strong>Optional MRTR branch</strong><span>Current protocol feature; not exercised by this demo path.</span></div>
+                  <div class="mrtr-flow">
+                    <div class="mrtr-step"><b>Server → Harness</b><span><code>input_required</code> + <code>inputRequests</code> + opaque <code>requestState</code></span></div>
+                    <div class="mrtr-step"><b>Harness → User</b><span>Collect missing input, confirmation, or approval through trusted UI.</span></div>
+                    <div class="mrtr-step"><b>User → Harness</b><span>Accept, decline, or provide the requested structured response.</span></div>
+                    <div class="mrtr-step"><b>Harness → Server</b><span>Retry the original RPC with <code>inputResponses</code>, state, and a new JSON-RPC ID.</span></div>
+                  </div>
+                </section>
+              </div>
+
+              <figcaption class="interaction-caption">
+                <span><strong>Model boundary</strong>Harness ↔ model uses the provider’s inference/tool-calling API. The model does not send MCP messages.</span>
+                <span><strong>MCP boundary</strong>Only harness MCP client ↔ MCP server uses the MCP request/result contract.</span>
+                <span><strong>Control boundary</strong>Prompts, policy, validation, approval, retries, loop state, and termination stay in the harness.</span>
+              </figcaption>
+              <div class="interaction-source">Protocol basis: <a href="https://modelcontextprotocol.io/specification/2026-07-28" target="_blank" rel="noreferrer">MCP Specification 2026-07-28</a> · Flow mapped to this demo’s <code>list_workloads</code> and Kubernetes execution path.</div>
+            </div>
+          </figure>
+        </div>
+      </section>
+
+      <section class="page" data-title="Responsibility boundary" aria-hidden="true">
+        <div class="page-inner">
+          <div>
+            <span class="page-label">A critical distinction</span>
+            <h2>MCP standardizes the interface. It does not replace the agent.</h2>
+          </div>
+          <div class="ownership-layout">
+            <section class="ownership mcp">
+              <h3><span class="accent">MCP</span> owns the contract</h3>
+              <div class="ownership-list">
+                <div class="ownership-item"><i>✓</i><span>Capability discovery</span></div>
+                <div class="ownership-item"><i>✓</i><span>Tool names and input schemas</span></div>
+                <div class="ownership-item"><i>✓</i><span>Invocation and result envelopes</span></div>
+                <div class="ownership-item"><i>✓</i><span>Transport and lifecycle rules</span></div>
+                <div class="ownership-item"><i>✓</i><span>Protocol-level errors</span></div>
+              </div>
+            </section>
+            <div class="not-equals">≠</div>
+            <section class="ownership harness">
+              <h3><span class="warning">Harness</span> owns orchestration</h3>
+              <div class="ownership-list">
+                <div class="ownership-item"><i>✓</i><span>Prompt and conversation state</span></div>
+                <div class="ownership-item"><i>✓</i><span>ReAct loop and tool selection</span></div>
+                <div class="ownership-item"><i>✓</i><span>Authorization and approval policy</span></div>
+                <div class="ownership-item"><i>✓</i><span>Retries, budgets, and termination</span></div>
+                <div class="ownership-item"><i>✓</i><span>End-to-end telemetry</span></div>
+              </div>
+            </section>
+          </div>
+          <p class="ownership-caption">The model proposes. The harness governs. MCP carries a standard tool contract between the harness and the server.</p>
+        </div>
+      </section>
+
+      <section class="page" data-title="Reuse" aria-hidden="true">
+        <div class="page-inner">
+          <div>
+            <span class="page-label">The payoff</span>
+            <h2>Build a capability once. Reuse it across hosts.</h2>
+            <p class="lead">The server owns the Kubernetes integration; each host consumes the same discoverable protocol surface.</p>
+          </div>
+          <div class="reuse-layout">
+            <div class="reuse-stack agents">
+              <div class="reuse-node">Incident agent</div>
+              <div class="reuse-node">IDE assistant</div>
+              <div class="reuse-node">Operations chat</div>
+            </div>
+            <div class="reuse-arrow">→</div>
+            <div class="reuse-server">
+              <span class="server-mark">MCP</span>
+              <strong>Kubernetes Ops Server</strong>
+              <span><code>list_workloads</code><br><code>get_pod_status</code><br>one implementation, one policy boundary</span>
+            </div>
+            <div class="reuse-arrow">→</div>
+            <div class="reuse-stack tools">
+              <div class="reuse-node">Kubernetes API</div>
+              <div class="reuse-node">Jaeger API</div>
+              <div class="reuse-node">Operational policy</div>
+            </div>
+          </div>
+          <div class="reuse-math"><span>Pairwise integration work: <span class="danger">N × M</span></span><span>Protocol implementations trend toward: <strong>N + M</strong></span></div>
+        </div>
+      </section>
+
+      <section class="page" data-title="Live demo" aria-hidden="true">
+        <div class="page-inner">
+          <div>
+            <span class="page-label">Move from pages to evidence</span>
+            <h2>Now watch every boundary execute.</h2>
+            <p class="lead">The live lab exposes the model decision, harness validation, MCP wire request, server execution, observation, and final answer.</p>
+          </div>
+          <div class="demo-bridge">
+            <div class="event-flow" role="img" aria-label="Timeline from discovery through final decision">
+              <div class="event-line"><i></i><code>mcp.tools_list</code><span>Harness discovers the live server schema</span></div>
+              <div class="event-line"><i></i><code>llm.response</code><span>Model proposes a tool and arguments</span></div>
+              <div class="event-line"><i></i><code>tool.validated</code><span>Harness checks the proposed call</span></div>
+              <div class="event-line"><i></i><code>mcp.tools_call</code><span>SDK sends the JSON-RPC request</span></div>
+              <div class="event-line"><i></i><code>react.decision</code><span>Harness continues or returns the answer</span></div>
+            </div>
+            <div class="bridge-action">
+              <strong>Use the trace as the proof.</strong>
+              <p>Open each timeline event beside its Jaeger span. The audience sees protocol payloads and distributed tracing for the same run.</p>
+              <a class="launch-link" href="/">Open the live protocol lab</a>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="deck-footer">
+      <div class="page-counter"><span id="current-page">01</span> / <span id="total-pages">15</span></div>
+      <nav class="progress" id="progress" aria-label="Presentation pages"></nav>
+      <div class="deck-controls">
+        <button class="icon-button" id="previous-page" type="button" title="Previous page" aria-label="Previous page">←</button>
+        <button class="icon-button" id="next-page" type="button" title="Next page" aria-label="Next page">→</button>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    (() => {
+      const pages = Array.from(document.querySelectorAll(".page"));
+      const progress = document.getElementById("progress");
+      const previous = document.getElementById("previous-page");
+      const next = document.getElementById("next-page");
+      const current = document.getElementById("current-page");
+      const total = document.getElementById("total-pages");
+      let activeIndex = 0;
+
+      const speakerNotes = [
+        {
+          heading: "Tool calling works; pairwise integration is the scaling problem.",
+          summary: "A model can already propose structured tool calls. The architecture becomes difficult when every agent host implements discovery, schemas, transport, errors, policy, and telemetry differently for every tool provider. MCP addresses that repeated boundary with a shared protocol.",
+          bullets: [
+            "Separate the model's ability to request a tool from the system's ability to integrate and operate that tool.",
+            "The tangle represents private host-to-tool contracts, not model reasoning.",
+            "MCP standardizes the middle boundary; it does not erase backend APIs or operational responsibility."
+          ]
+        },
+        {
+          heading: "One custom adapter is reasonable—and contains more than one HTTP call.",
+          summary: "For a single tool, application code can describe a schema, validate the model proposal, translate it to an API request, propagate telemetry, handle failures, and return an observation. This is valid tool calling without MCP; the cost appears when the same responsibilities are repeated for many tools and hosts.",
+          bullets: [
+            "Point out the four jobs in the code: describe, validate, invoke, and observe.",
+            "The model proposes the tool and arguments; the harness performs the network call.",
+            "Nothing is wrong with this adapter—the issue is having to reproduce it for every distinct contract."
+          ]
+        },
+        {
+          heading: "Integration effort grows with relationships, not just component count.",
+          summary: "Four hosts and five tools already create twenty host-to-tool integrations. Each relationship can carry its own schema translation, client library, authentication, retries, error mapping, release cadence, and observability behavior.",
+          bullets: [
+            "Read the matrix by relationship: every highlighted cell is code someone owns and maintains.",
+            "Adding one tool affects every host; adding one host requires learning every tool.",
+            "The goal is to reduce repeated integration surfaces, not pretend that all tools are identical."
+          ]
+        },
+        {
+          heading: "Every private adapter gradually recreates protocol responsibilities.",
+          summary: "The business API call is only the center of the integration. Production use also needs capability metadata, argument validation, transport behavior, error semantics, authorization boundaries, and correlated telemetry. Reimplementing those concerns independently creates uneven behavior and security.",
+          bullets: [
+            "Walk clockwise through the six responsibilities surrounding the API call.",
+            "Ask which team owns schema drift, retries, credentials, and trace propagation in each adapter.",
+            "MCP provides common protocol semantics; policy and backend security still need explicit implementation."
+          ]
+        },
+        {
+          heading: "MCP replaces pairwise contracts with a shared client/server boundary.",
+          summary: "Agent hosts implement MCP clients, while capability providers expose MCP servers. Hosts no longer need each server's private adapter contract, and servers can publish capabilities through a consistent discovery and invocation surface.",
+          bullets: [
+            "Compare nine bespoke wires on the left with the shared protocol rail on the right.",
+            "The client and server still have separate implementations; interoperability comes from the common contract.",
+            "This changes the growth trend toward host implementations plus server implementations rather than every pair."
+          ]
+        },
+        null,
+        {
+          heading: "Tools act, Resources supply context, and Prompts package reusable workflows.",
+          summary: "The capabilities object declares which MCP primitive families the server supports; the corresponding list methods reveal the actual entries. A present capability can still have an empty catalog, while listChanged advertises a way to invalidate and refresh a previously discovered list.",
+          bullets: [
+            "Separate the control models: the model proposes tools, the application selects resources, and the user invokes prompts.",
+            "Treat listChanged as an invalidation signal—the client repeats the matching list request to obtain the new catalog.",
+            "This lab invokes only two Tools; the Resources and Prompts capabilities are visible but not exercised."
+          ]
+        },
+        {
+          heading: "An MCP server is a protocol endpoint and a capability owner.",
+          summary: "The Jira example publishes server-owned tool descriptions and JSON Schemas, validates calls, enforces access controls, dispatches handlers, and maps Jira responses back into MCP results. Its tool catalog can change and clients can refresh discovery without host code changes.",
+          bullets: [
+            "The illustrative Jira tool names belong to this server and arrive through discovery.",
+            "Dynamic discovery updates metadata; it does not bypass host filtering or execution policy.",
+            "Backend credentials and Jira REST details remain behind the server boundary."
+          ]
+        },
+        {
+          heading: "Discovery supplies candidates; the host builds the effective catalog.",
+          summary: "The host combines tools returned by connected servers, applies user and task policy, sends the allowed schemas to the model, and retains the route from each tool name to its owning MCP client. The model selects from that catalog but never opens the MCP connection itself.",
+          bullets: [
+            "Trace query_database from PostgreSQL discovery into the host catalog and then to the model.",
+            "The execution route is host state: tool identity to owning client to tools/call.",
+            "Discovery improves portability; authorization and least-privilege filtering remain host responsibilities."
+          ]
+        },
+        null,
+        {
+          heading: "One agent turn crosses three different contracts, and the harness owns the joins.",
+          summary: "The user speaks to the harness, the harness calls the model through a provider API, and only the harness's MCP client speaks MCP to the server. Discovery supplies the server-owned schemas; the model proposes a call; the harness validates and dispatches it; the server reaches Kubernetes; and the returned observation goes back through the harness for another model decision.",
+          bullets: [
+            "Start with the boundaries: model tool calling is not MCP, and the model never connects to the MCP server.",
+            "Follow the numbered happy path from cached discovery through list_workloads, Kubernetes execution, observation, and final answer.",
+            "Call out the 2026 changes: self-contained requests, no initialize or session ID, routing headers, cache hints, and the optional MRTR retry branch."
+          ]
+        },
+        {
+          heading: "MCP standardizes tool exchange; the harness still governs the task.",
+          summary: "MCP owns capability discovery, schemas, invocation envelopes, lifecycle rules, and protocol errors. The agent harness still owns prompts, conversation state, model calls, authorization and approval, retries, budgets, termination, and the end-to-end trace.",
+          bullets: [
+            "Keep the ownership sentence precise: the model proposes, the harness governs, MCP carries the contract.",
+            "A valid MCP request is not automatically an authorized business action.",
+            "Protocol interoperability complements—not replaces—application orchestration and safety controls."
+          ]
+        },
+        {
+          heading: "A server-owned capability can be reused across multiple hosts.",
+          summary: "The Kubernetes operations server implements backend access, tool schemas, validation, and policy once. Incident agents, IDE assistants, and operations chat hosts can consume that same protocol surface without each recreating the Kubernetes adapter.",
+          bullets: [
+            "The server centralizes backend-specific integration, not every agent decision.",
+            "N + M is a useful integration trend, not a claim that all deployment and governance costs disappear.",
+            "Independent clients can apply different prompts and policies while reusing the same server capability."
+          ]
+        },
+        {
+          heading: "The live lab turns each architecture claim into observable evidence.",
+          summary: "The UI captures discovery, the model proposal, harness validation, the actual MCP request, server execution, the returned observation, and the final decision. Jaeger shows the same run across the agent and the serving MCP Pod under one trace ID.",
+          bullets: [
+            "Start with deterministic Walkthrough mode so the protocol sequence is repeatable.",
+            "Compare the legacy session ID with the stateless path's self-contained requests and serving Pods.",
+            "Finish in Jaeger by following agent.run through tool dispatch, MCP server handling, and the Kubernetes API call."
+          ]
+        }
+      ];
+
+      pages.forEach((page, index) => {
+        const note = speakerNotes[index];
+        if (!note) return;
+
+        const section = document.createElement("section");
+        const headingId = `speaker-notes-${index + 1}`;
+        section.className = "speaker-notes";
+        section.setAttribute("aria-labelledby", headingId);
+
+        const copy = document.createElement("div");
+        copy.className = "speaker-notes-copy";
+        const label = document.createElement("span");
+        label.className = "speaker-notes-label";
+        label.textContent = "Speaker notes";
+        const heading = document.createElement("h3");
+        heading.id = headingId;
+        heading.textContent = note.heading;
+        const summary = document.createElement("p");
+        summary.textContent = note.summary;
+        copy.append(label, heading, summary);
+
+        const track = document.createElement("div");
+        track.className = "speaker-talk-track";
+        const trackHeading = document.createElement("strong");
+        trackHeading.textContent = "Suggested talk track";
+        const list = document.createElement("ul");
+        note.bullets.forEach((bullet) => {
+          const item = document.createElement("li");
+          item.textContent = `“${bullet}”`;
+          list.appendChild(item);
+        });
+        track.append(trackHeading, list);
+        section.append(copy, track);
+        page.appendChild(section);
+      });
+
+      total.textContent = String(pages.length).padStart(2, "0");
+
+      const progressButtons = pages.map((page, index) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = String(index + 1).padStart(2, "0");
+        button.title = page.dataset.title;
+        button.setAttribute("aria-label", `Go to page ${index + 1}: ${page.dataset.title}`);
+        button.addEventListener("click", () => showPage(index));
+        progress.appendChild(button);
+        return button;
+      });
+
+      function showPage(index) {
+        activeIndex = Math.max(0, Math.min(index, pages.length - 1));
+        document.body.classList.toggle(
+          "deep-page-active",
+          pages[activeIndex].classList.contains("full-interaction-page")
+        );
+        pages.forEach((page, pageIndex) => {
+          const isActive = pageIndex === activeIndex;
+          page.classList.toggle("active", isActive);
+          page.setAttribute("aria-hidden", String(!isActive));
+          if (isActive) page.scrollTop = 0;
+          progressButtons[pageIndex].classList.toggle("active", isActive);
+          progressButtons[pageIndex].setAttribute("aria-current", isActive ? "step" : "false");
+        });
+        const activeProgressButton = progressButtons[activeIndex];
+        if (progress.scrollWidth > progress.clientWidth) {
+          progress.scrollTo({
+            left: activeProgressButton.offsetLeft - (progress.clientWidth - activeProgressButton.offsetWidth) / 2,
+            behavior: "smooth",
+          });
+        }
+        current.textContent = String(activeIndex + 1).padStart(2, "0");
+        previous.disabled = activeIndex === 0;
+        next.disabled = activeIndex === pages.length - 1;
+        history.replaceState(null, "", `#page-${activeIndex + 1}`);
+      }
+
+      previous.addEventListener("click", () => showPage(activeIndex - 1));
+      next.addEventListener("click", () => showPage(activeIndex + 1));
+
+      document.addEventListener("keydown", (event) => {
+        if (["ArrowRight", "ArrowDown", "PageDown", " "].includes(event.key)) {
+          event.preventDefault();
+          showPage(activeIndex + 1);
+        } else if (["ArrowLeft", "ArrowUp", "PageUp"].includes(event.key)) {
+          event.preventDefault();
+          showPage(activeIndex - 1);
+        } else if (event.key === "Home") {
+          showPage(0);
+        } else if (event.key === "End") {
+          showPage(pages.length - 1);
+        }
+      });
+
+      const requestedPage = Number(location.hash.replace("#page-", ""));
+      showPage(Number.isInteger(requestedPage) && requestedPage > 0 ? requestedPage - 1 : 0);
+    })();
+  </script>
+</body>
+</html>

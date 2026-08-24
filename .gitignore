@@ -216,3 +216,8 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local operating-system and agent files
+.DS_Store
+.agents/
+.codex/

@@ -1,0 +1,51 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: mcp-ops-agent
+  namespace: agent-demo
+  labels:
+    app.kubernetes.io/name: mcp-ops-agent
+    app.kubernetes.io/part-of: mcp-operations-demo
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "300"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: mcp-ops.localtest.me
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: mcp-ops-agent
+                port:
+                  number: 8080
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ops-mcp-server
+  namespace: agent-demo
+  labels:
+    app.kubernetes.io/name: ops-mcp-server
+    app.kubernetes.io/part-of: mcp-operations-demo
+    demo.security: local-unauthenticated
+  annotations:
+    demo.security/notice: "Local educational endpoint; not production authenticated"
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "300"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: ops-mcp.localtest.me
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: ops-mcp-server
+                port:
+                  number: 8080

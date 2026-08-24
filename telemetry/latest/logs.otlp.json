@@ -1,0 +1,181 @@
+{
+  "resourceLogs": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "policy-mcp-server"
+            }
+          }
+        ]
+      },
+      "scopeLogs": [
+        {
+          "logRecords": [
+            {
+              "attributes": [
+                {
+                  "key": "customer_tier",
+                  "value": {
+                    "stringValue": "enterprise"
+                  }
+                },
+                {
+                  "key": "sku",
+                  "value": {
+                    "stringValue": "demo-laptop-13"
+                  }
+                }
+              ],
+              "body": {
+                "stringValue": "policy check completed"
+              },
+              "observedTimeUnixNano": "1782419508542595000",
+              "severityText": "INFO",
+              "spanId": "d43a445fcde9a87e",
+              "timeUnixNano": "1782419508542594000",
+              "traceId": "f9ee6039a8a7efcd12efbdcfaf03384a"
+            }
+          ],
+          "scope": {
+            "name": "tool-calling-demo"
+          }
+        }
+      ]
+    },
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "react-agent"
+            }
+          }
+        ]
+      },
+      "scopeLogs": [
+        {
+          "logRecords": [
+            {
+              "attributes": [
+                {
+                  "key": "agent.name",
+                  "value": {
+                    "stringValue": "tool-calling-demo-agent"
+                  }
+                }
+              ],
+              "body": {
+                "stringValue": "agent run started"
+              },
+              "observedTimeUnixNano": "1782419488971450000",
+              "severityText": "INFO",
+              "spanId": "3038680a3cbcc8bb",
+              "timeUnixNano": "1782419488971450000",
+              "traceId": "f9ee6039a8a7efcd12efbdcfaf03384a"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "sku",
+                  "value": {
+                    "stringValue": "demo-laptop-13"
+                  }
+                }
+              ],
+              "body": {
+                "stringValue": "catalog lookup completed"
+              },
+              "observedTimeUnixNano": "1782419504205960000",
+              "severityText": "INFO",
+              "spanId": "e11d103a884e18dd",
+              "timeUnixNano": "1782419504205960000",
+              "traceId": "f9ee6039a8a7efcd12efbdcfaf03384a"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "iterations",
+                  "value": {
+                    "intValue": "4"
+                  }
+                },
+                {
+                  "key": "tool_calls",
+                  "value": {
+                    "intValue": "3"
+                  }
+                }
+              ],
+              "body": {
+                "stringValue": "agent run completed"
+              },
+              "observedTimeUnixNano": "1782419512605052000",
+              "severityText": "INFO",
+              "spanId": "b9c06ca7f06176ca",
+              "timeUnixNano": "1782419512605052000",
+              "traceId": "f9ee6039a8a7efcd12efbdcfaf03384a"
+            }
+          ],
+          "scope": {
+            "name": "tool-calling-demo"
+          }
+        }
+      ]
+    },
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "shipping-api"
+            }
+          }
+        ]
+      },
+      "scopeLogs": [
+        {
+          "logRecords": [
+            {
+              "attributes": [
+                {
+                  "key": "api_correlation_id",
+                  "value": {
+                    "stringValue": "ship-demo-42"
+                  }
+                },
+                {
+                  "key": "destination",
+                  "value": {
+                    "stringValue": "Austin, TX"
+                  }
+                },
+                {
+                  "key": "sku",
+                  "value": {
+                    "stringValue": "demo-laptop-13"
+                  }
+                }
+              ],
+              "body": {
+                "stringValue": "shipping quote created"
+              },
+              "observedTimeUnixNano": "1782419506196758000",
+              "severityText": "INFO",
+              "spanId": "e4b16f944fe2cb5d",
+              "timeUnixNano": "1782419506196756000",
+              "traceId": "f9ee6039a8a7efcd12efbdcfaf03384a"
+            }
+          ],
+          "scope": {
+            "name": "tool-calling-demo"
+          }
+        }
+      ]
+    }
+  ]
+}

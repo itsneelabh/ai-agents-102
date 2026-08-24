@@ -1,0 +1,24 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: tool-calling-agent
+  namespace: agent-demo
+  labels:
+    app.kubernetes.io/name: tool-calling-agent
+    app.kubernetes.io/part-of: agent-tool-calling-demo
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "300"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: tool-calling.localtest.me
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: tool-calling-agent
+                port:
+                  number: 8080

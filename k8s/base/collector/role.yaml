@@ -1,0 +1,32 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: otel-collector-k8sattributes
+  namespace: agent-demo
+  labels:
+    app.kubernetes.io/name: otel-collector
+    app.kubernetes.io/part-of: agent-tool-calling-demo
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments", "replicasets"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: otel-collector-k8sattributes
+  namespace: agent-demo
+  labels:
+    app.kubernetes.io/name: otel-collector
+    app.kubernetes.io/part-of: agent-tool-calling-demo
+subjects:
+  - kind: ServiceAccount
+    name: otel-collector
+    namespace: agent-demo
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: otel-collector-k8sattributes

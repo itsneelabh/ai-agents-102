@@ -1,0 +1,97 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ops-mcp-legacy
+  namespace: mcp-stateless-demo
+  labels:
+    app.kubernetes.io/name: ops-mcp-legacy
+    app.kubernetes.io/part-of: mcp-stateless-protocol-demo
+    demo.mcp/protocol-path: legacy
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ops-mcp-legacy
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ops-mcp-legacy
+        app.kubernetes.io/part-of: mcp-stateless-protocol-demo
+        demo.mcp/protocol-path: legacy
+    spec:
+      serviceAccountName: ops-mcp-legacy
+      automountServiceAccountToken: true
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: server
+          image: mcp-legacy-server:local
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: mcp-protocol-demo-config
+          env:
+            - name: OTEL_SERVICE_NAME
+              value: ops-mcp-legacy
+            - name: MCP_ALLOWED_HOSTS
+              value: "ops-mcp-legacy:*,ops-mcp-legacy.mcp-stateless-demo.svc.cluster.local:*,mcp-legacy.localtest.me,localhost:*,127.0.0.1:*"
+            - name: POD_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 8
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            initialDelaySeconds: 8
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          resources:
+            requests:
+              cpu: 75m
+              memory: 160Mi
+            limits:
+              cpu: 750m
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            readOnlyRootFilesystem: true
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ops-mcp-legacy
+  namespace: mcp-stateless-demo
+  labels:
+    app.kubernetes.io/name: ops-mcp-legacy
+    app.kubernetes.io/part-of: mcp-stateless-protocol-demo
+spec:
+  sessionAffinity: None
+  selector:
+    app.kubernetes.io/name: ops-mcp-legacy
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

@@ -1,0 +1,25 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mcp-ops-config
+  namespace: agent-demo
+  labels:
+    app.kubernetes.io/part-of: mcp-operations-demo
+data:
+  DEMO_SCENARIO: "mcp-operations"
+  MCP_OPS_NAMESPACE: "agent-demo"
+  MCP_SERVER_URL: "http://ops-mcp-server.agent-demo.svc.cluster.local:8080/mcp"
+  MCP_SERVER_HEALTH_URL: "http://ops-mcp-server.agent-demo.svc.cluster.local:8080/health/live"
+  MCP_ALLOWED_HOSTS: "ops-mcp-server:*,ops-mcp-server.agent-demo.svc.cluster.local:*,ops-mcp.localtest.me,localhost:*,127.0.0.1:*"
+  MCP_ALLOWED_ORIGINS: "http://mcp-ops.localtest.me,http://ops-mcp.localtest.me,http://localhost:*,http://127.0.0.1:*"
+  OLLAMA_BASE_URL: "http://host.docker.internal:11434"
+  OLLAMA_MODEL: "gemma4:12b"
+  OLLAMA_TIMEOUT_SECONDS: "240"
+  OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector.agent-demo.svc.cluster.local:4317"
+  OTEL_EXPORTER_OTLP_INSECURE: "true"
+  SERVICE_NAMESPACE: "agent-demo"
+  DEPLOYMENT_ENVIRONMENT: "kind"
+  DEMO_EVENT_DELAY_SECONDS: "0.25"
+  JAEGER_UI_BASE_URL: "http://jaeger.localtest.me"
+  JAEGER_QUERY_URL: "http://jaeger.travel-demo.svc.cluster.local:16686"
+  COLLECTOR_HEALTH_URL: "http://otel-collector.agent-demo.svc.cluster.local:13133/"
