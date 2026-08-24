@@ -1,135 +1,170 @@
-# AI Agent Tool Calling Observability Demo
+# Observable AI Agent Tool Calling Demos
 
-This demo makes an agent harness visible while it calls an internal Python function and a REST API. It runs as long-lived services in the local `kind-mcp-demo` cluster and exports traces, metrics, and logs with the official OpenTelemetry SDK.
+This repository is a presentation-oriented lab for showing where an LLM's tool-call proposal ends and where an agent harness takes responsibility for validation, execution, state, and observability.
 
-The teaching sequence follows:
+The main local setup includes two browser demonstrations:
 
-- [Internal vs Remote Tools](https://truvag3.dev/whitepapers/agent-remote-tools)
-- [How AI Agent Frameworks Orchestrate Tool Calls](https://truvag3.dev/whitepapers/agent-orchestration)
+1. **Tool Calling Basics** compares an in-process Python tool with a REST-backed tool.
+2. **Kubernetes Operations MCP** discovers server-owned tools at runtime and invokes them through a generic MCP client.
 
-MCP is deliberately not part of this first live scenario. A separate Kubernetes Operations MCP lab demonstrates dynamic discovery and reuse without mixing the two teaching goals.
+An optional advanced lab compares stateful MCP `2025-11-25` with the sessionless `2026-07-28` protocol. This is educational code, not a production agent framework.
 
-## Live Demo
+## Prerequisites
 
-Prerequisites:
+Install and start these tools before using the repository. The repository checks them but does not install or configure host software.
 
-- kubectl context `kind-mcp-demo`
-- the existing shared observability services in `travel-demo`
-- ingress-nginx mapped to localhost
-- Ollama on the host with `gemma4:12b` for real-model mode
+| Tool | Requirement |
+|---|---|
+| Python | 3.11 or newer |
+| Container runtime | Docker is the tested path; Podman is an untested compatibility path and requires a kind-compatible configuration |
+| kind | A current installation capable of using the selected container runtime |
+| kubectl | A current client installation |
+| Network | Required on the first run to pull container images and Python packages |
 
-Validate the environment:
+Ollama and `gemma4:12b` are optional. The deterministic presentation mode works without either one.
+
+The default localhost path does not require ingress-nginx, Prometheus, Loki, or Grafana. It creates a disposable kind cluster containing only the applications, an OpenTelemetry Collector, and Jaeger.
+
+## Quick Start
+
+Run all commands from the repository root:
 
 ```bash
-PYTHONPATH=src python3 -m tool_calling_demo preflight
-PYTHONPATH=src python3 -m tool_calling_demo preflight --live
+python3 scripts/demo.py doctor
+python3 scripts/demo.py up
+python3 scripts/demo.py smoke-test
 ```
 
-Build and deploy the long-running services:
+`doctor` is read-only. It reports missing or unavailable prerequisites and exits without installing anything.
+
+`up` creates or updates the `mcp-demo` kind cluster, builds the application image, deploys the checked-in resources, waits for readiness, and prints the local URLs:
+
+| Surface | URL |
+|---|---|
+| Tool Calling Basics | <http://127.0.0.1:8080> |
+| MCP Operations | <http://127.0.0.1:8081> |
+| MCP server for Inspector | <http://127.0.0.1:8082/mcp> |
+| Jaeger | <http://127.0.0.1:16686> |
+
+Start with **Mock** or **Protocol walkthrough** in both consoles. These modes are deterministic and do not call Ollama.
+
+### Optional Ollama Mode
+
+To use the real local model, start Ollama and make `gemma4:12b` available before running `up`:
 
 ```bash
-docker build -t tool-calling-demo:local .
-kind load docker-image tool-calling-demo:local --name mcp-demo
-kubectl --context kind-mcp-demo apply -k k8s/base
-kubectl --context kind-mcp-demo rollout status deployment/tool-calling-agent -n agent-demo
-kubectl --context kind-mcp-demo rollout status deployment/shipping-api -n agent-demo
+ollama pull gemma4:12b
+python3 scripts/demo.py doctor
 ```
 
-Open these live endpoints:
+The Pods use `http://host.docker.internal:11434`. This is tested with Docker Desktop and OrbStack on macOS. Other container-runtime and host-network combinations may require adapting `OLLAMA_BASE_URL`; deterministic mode is unaffected.
 
-- Console: <http://tool-calling.localtest.me>
-- Kubernetes Operations MCP console: <http://mcp-ops.localtest.me>
-- MCP server for Inspector: <http://ops-mcp.localtest.me/mcp>
-- Jaeger: <http://jaeger.localtest.me>
-- Agent OpenAPI: <http://tool-calling.localtest.me/api/docs>
+## Lifecycle Commands
 
-Start with **Mock** for a deterministic walkthrough. Select **Ollama** to let the locally hosted `gemma4:12b` model choose the same tools. Every run returns a trace ID and a direct Jaeger link.
+```bash
+# Read-only prerequisite report
+python3 scripts/demo.py doctor
 
-## What The Console Shows
+# Create or update the disposable cluster and applications
+python3 scripts/demo.py up
 
-The event stream separates model intent from application execution:
+# Show workloads and URLs
+python3 scripts/demo.py status
+
+# Exercise both deterministic scenarios
+python3 scripts/demo.py smoke-test
+
+# Run repository tests and render the Kubernetes manifests
+python3 scripts/demo.py verify
+
+# Also build the application image during verification
+python3 scripts/demo.py verify --full
+
+# Delete only the kind cluster named mcp-demo
+python3 scripts/demo.py down
+```
+
+The helper marks clusters that it creates. It refuses to modify or delete an existing cluster with the same name when that marker is absent. Use a different `DEMO_CLUSTER_NAME`; use `down --force` only after independently verifying an unmarked cluster is safe to remove.
+
+Override the cluster name or runtime explicitly when needed:
+
+```bash
+DEMO_CLUSTER_NAME=my-agent-demo python3 scripts/demo.py up
+DEMO_CONTAINER_RUNTIME=podman python3 scripts/demo.py doctor
+```
+
+## What the Demonstrations Show
+
+### Tool Calling Basics
+
+The question asks whether `demo-laptop-13` is available and can ship to Austin. The harness exposes:
+
+- `catalog_lookup`: a Python callable in the agent process.
+- `shipping_quote`: an HTTP adapter calling a separate Kubernetes Deployment.
+
+The console exposes the observable ReAct sequence:
 
 ```text
-LLM request with tool schemas
-  -> model proposes a tool name and JSON arguments
-  -> harness resolves and validates the proposal
-  -> harness invokes an internal function or REST adapter
-  -> tool result becomes an observation
-  -> harness continues or stops the ReAct loop
+model request with tool schemas
+  -> structured tool-call proposal
+  -> registry lookup and argument validation
+  -> Python or REST execution
+  -> tool observation appended to message state
+  -> continue or return the final answer
 ```
 
-Selecting an event exposes the protocol payload used at that step. LLM request events include the message history, tool schemas, model, and options; LLM response events include the provider response, tool calls, usage, and finish reason. REST request and response events include the URL, method, propagated `traceparent`, JSON bodies, and status.
+### Kubernetes Operations MCP
 
-The tool registry identifies the two boundaries:
-
-- `catalog_lookup`: Python callable in the agent process.
-- `shipping_quote`: HTTP adapter calling a separate Kubernetes Deployment.
-
-## Observability
-
-Applications export OTLP/gRPC to `otel-collector.agent-demo.svc.cluster.local:4317`. The Collector sends:
-
-- traces to the existing Jaeger in `travel-demo`;
-- metrics to its Prometheus exporter on `:8889`;
-- native OTLP logs to the existing Loki.
-
-Important spans in one normal run:
-
-- `agent.run`
-- `react.iteration`
-- `llm.reason`
-- `tool.dispatch`
-- `tool.internal catalog_lookup`
-- `tool.api shipping_quote`
-- `HTTP POST /v1/shipping/quote`
-- `POST /v1/shipping/quote` in the shipping service
-- `react.observe`
-- `react.decide`
-
-Both Pod logs carry the same `trace_id`. Loki stores it as structured metadata. The Collector exposes `agent_runs_total`, `agent_tool_calls_total`, `agent_llm_duration_seconds`, and `shipping_quotes_total`.
-
-## Kubernetes Operations MCP Demo
-
-The second live app runs as `mcp-ops-agent` and `ops-mcp-server` Deployments. The agent uses the official MCP Python SDK's generic Streamable HTTP client to negotiate, discover four server-owned tools, convert their schemas to Ollama tool definitions, and invoke the selected tool. The server uses a namespace-scoped read-only ServiceAccount to call the Kubernetes API.
-
-Open <http://mcp-ops.localtest.me> and start with **Protocol walkthrough**, then repeat with **Ollama**. The selected-event panel exposes actual MCP HTTP request and response bodies captured from the SDK transport.
-
-See [MCP Operations runbook](docs/MCP_OPS_RUNBOOK.md) for the presenter sequence, Inspector setup, RBAC proof, and trace landmarks.
-
-## API
+The MCP agent uses the official SDK's generic Streamable HTTP client to:
 
 ```text
-POST /api/runs
-GET  /api/runs/{run_id}
-GET  /api/runs/{run_id}/events
-GET  /api/tools
-GET  /api/system
-GET  /health/live
-GET  /health/ready
+initialize
+  -> tools/list
+  -> build a runtime registry from server-owned schemas
+  -> send those schemas to the model
+  -> validate the proposal against the discovered schema
+  -> tools/call
+  -> append the structured result as an observation
 ```
 
-`POST /api/runs` returns HTTP 202. The events endpoint is replayable Server-Sent Events and accepts `Last-Event-ID`.
+The read-only server exposes workload, Pod, recent-log, and Jaeger trace tools. Its namespace-scoped ServiceAccount can read the required Kubernetes resources but cannot mutate workloads.
 
-## Offline One-Shot Mode
+### Observability
 
-The original file-based workflow remains available for regression checks and offline viewing:
+Both applications export OpenTelemetry traces, metrics, and logs to the local Collector. The minimalist setup sends traces to Jaeger, exposes Prometheus-format metrics from the Collector, and writes application logs through the Collector's debug exporter.
+
+Each run returns a trace ID and a direct Jaeger link. The trace distinguishes model selection, harness dispatch, internal execution, REST or MCP boundaries, and downstream Kubernetes API calls.
+
+## Presenting the Lab
+
+Use [Presentation Guide](docs/PRESENTATION.md) for the recommended sequence, talk track, trace landmarks, and deterministic fallback. More detailed operational references remain available:
+
+- [Tool Calling live runbook](docs/KIND_JAEGER.md)
+- [MCP Operations runbook](docs/MCP_OPS_RUNBOOK.md)
+- [Local Tool Anatomy prequel](local-tools-demo/README.md)
+- [Stateless MCP advanced lab](mcp-stateless-demo/README.md)
+- [Architecture and teaching plan](docs/HOLISTIC_DEMO_PLAN.md)
+
+The older runbooks describe the original shared `travel-demo` observability environment and `*.localtest.me` ingress routes. New users should begin with the localhost quick start above.
+
+## Repository Layout
+
+| Path | Purpose |
+|---|---|
+| `src/tool_calling_demo/` | Main harnesses, APIs, tools, MCP server, and telemetry |
+| `k8s/base/` | Original application and full observability manifests |
+| `k8s/local/` | Minimal standalone localhost overlay used by `scripts/demo.py` |
+| `local-tools-demo/` | Laptop-only tool definition and registry walkthrough |
+| `mcp-stateless-demo/` | Isolated legacy-versus-stateless MCP comparison |
+| `docs/` | Presenter, operations, architecture, and implementation material |
+| `tests/` | Offline orchestration, telemetry, Ollama parsing, and preflight tests |
+
+Generated telemetry under `telemetry/latest/` is intentionally ignored. Run the offline workflow if you want to create a local static trace viewer:
 
 ```bash
 PYTHONPATH=src python3 -m tool_calling_demo run
-PYTHONPATH=src python3 -m tool_calling_demo run --llm ollama --model gemma4:12b
 ```
 
-It writes artifacts under `telemetry/latest/`, including `trace-viewer.html`. Those files are not the live demo surface.
+## Security Boundary
 
-## Tests And Documentation
-
-```bash
-PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python3 -m unittest discover -s tests -v
-```
-
-- [Implementation steps](docs/IMPLEMENTATION_STEPS.md)
-- [Holistic demo plan](docs/HOLISTIC_DEMO_PLAN.md)
-- [kind and Jaeger runbook](docs/KIND_JAEGER.md)
-- [Testing tutorial](docs/testing-tutorial.html)
-- [MCP Operations design](docs/MCP_OPS_DEMO_PLAN.md)
-- [MCP Operations runbook](docs/MCP_OPS_RUNBOOK.md)
+The MCP endpoints are unauthenticated and intended only for the disposable localhost demonstration. NodePorts bind to `127.0.0.1` through the checked-in kind configuration. Do not deploy these manifests to a shared or internet-accessible cluster without adding authentication, authorization, transport security, and network controls.

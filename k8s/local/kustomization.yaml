@@ -1,0 +1,109 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+  - observability.yaml
+configMapGenerator:
+  - name: otel-collector-config
+    namespace: agent-demo
+    behavior: replace
+    files:
+      - collector.yaml
+generatorOptions:
+  labels:
+    app.kubernetes.io/name: otel-collector
+    app.kubernetes.io/part-of: agent-tool-calling-demo
+patches:
+  - target:
+      group: networking.k8s.io
+      version: v1
+      kind: Ingress
+      name: tool-calling-agent
+      namespace: agent-demo
+    patch: |-
+      $patch: delete
+      apiVersion: networking.k8s.io/v1
+      kind: Ingress
+      metadata:
+        name: tool-calling-agent
+        namespace: agent-demo
+  - target:
+      group: networking.k8s.io
+      version: v1
+      kind: Ingress
+      name: mcp-ops-agent
+      namespace: agent-demo
+    patch: |-
+      $patch: delete
+      apiVersion: networking.k8s.io/v1
+      kind: Ingress
+      metadata:
+        name: mcp-ops-agent
+        namespace: agent-demo
+  - target:
+      group: networking.k8s.io
+      version: v1
+      kind: Ingress
+      name: ops-mcp-server
+      namespace: agent-demo
+    patch: |-
+      $patch: delete
+      apiVersion: networking.k8s.io/v1
+      kind: Ingress
+      metadata:
+        name: ops-mcp-server
+        namespace: agent-demo
+  - target:
+      version: v1
+      kind: Service
+      name: tool-calling-agent
+      namespace: agent-demo
+    patch: |-
+      - op: add
+        path: /spec/type
+        value: NodePort
+      - op: add
+        path: /spec/ports/0/nodePort
+        value: 30080
+  - target:
+      version: v1
+      kind: Service
+      name: mcp-ops-agent
+      namespace: agent-demo
+    patch: |-
+      - op: add
+        path: /spec/type
+        value: NodePort
+      - op: add
+        path: /spec/ports/0/nodePort
+        value: 30081
+  - target:
+      version: v1
+      kind: Service
+      name: ops-mcp-server
+      namespace: agent-demo
+    patch: |-
+      - op: add
+        path: /spec/type
+        value: NodePort
+      - op: add
+        path: /spec/ports/0/nodePort
+        value: 30082
+  - target:
+      version: v1
+      kind: ConfigMap
+      name: tool-calling-live-config
+      namespace: agent-demo
+    patch: |-
+      - op: replace
+        path: /data/JAEGER_UI_BASE_URL
+        value: http://127.0.0.1:16686
+  - target:
+      version: v1
+      kind: ConfigMap
+      name: mcp-ops-config
+      namespace: agent-demo
+    patch: |-
+      - op: replace
+        path: /data/JAEGER_UI_BASE_URL
+        value: http://127.0.0.1:16686
