@@ -9,7 +9,7 @@ description = "Isolated MCP 2025 handshake comparison server"
 requires-python = ">=3.11"
 dependencies = [
   "httpx==0.28.1",
-  "mcp==1.27.2",
+  "mcp==1.28.1",
   "opentelemetry-exporter-otlp-proto-grpc==1.44.0",
   "opentelemetry-sdk==1.44.0",
   "pydantic==2.13.4",
